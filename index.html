@@ -3,515 +3,147 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CROWD FLOW — Top Menu</title>
+  <title>CROWD FLOW | 群衆整理シミュレーター</title>
   <style>
     :root {
-      --bg: #11141a;
-      --panel: #181e28;
-      --panel-hover: #1f2735;
-      --border: #2b3546;
-      --text: #eef2f7;
-      --muted: #9aa7b8;
-      --accent-event: #ff6b6b;
-      --accent-station: #4dabf7;
-      --accent-city: #51cf66;
+      --bg: #11141a; --panel: #181e28; --card: #202836;
+      --text: #eef2f7; --sub: #9aa7b8; --accent: #4dabf7; --border: #2c3749;
     }
-
     * { box-sizing: border-box; }
-
     body {
-      margin: 0;
-      min-height: 100vh;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(77, 171, 247, 0.12), transparent 40%),
-        radial-gradient(circle at 85% 20%, rgba(255, 107, 107, 0.10), transparent 42%),
-        var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-      display: flex;
-      flex-direction: column;
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      padding: 18px;
     }
-
-    header {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 36px 20px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 16px;
+    header { max-width: 1040px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { color: var(--sub); font-size: 0.85rem; }
+    .modes { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .mode-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .mode-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .stage-list { display: flex; flex-direction: column; gap: 8px; }
+    .stage-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stage-meta { font-size: 0.76rem; color: var(--sub); }
+    .stage-actions { display: flex; gap: 6px; }
+    a.go, button {
+      text-decoration: none; font-size: 0.8rem; font-weight: 600; border-radius: 6px;
+      padding: 6px 10px; border: 1px solid var(--border); cursor: pointer;
     }
-
-    .brand-tag {
-      display: inline-block;
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(28px, 5vw, 44px);
-      letter-spacing: 0.06em;
-    }
-
-    .subtitle {
-      margin: 8px 0 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .header-actions { display: flex; gap: 10px; }
-
-    button.ghost-btn, a.ghost-btn {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 13px;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    button.ghost-btn:hover, a.ghost-btn:hover { background: var(--panel-hover); }
-
-    main {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 16px 20px 48px;
-      flex: 1;
-    }
-
-    .modes-grid, .stages-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 18px;
-    }
-
-    .mode-card, .stage-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      text-decoration: none;
-      color: inherit;
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-      overflow: hidden;
-      cursor: pointer;
-      text-align: left;
-    }
-
-    .mode-card::before, .stage-card::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 4px;
-      background: var(--accent, var(--accent-station));
-    }
-
-    [data-mode="event"] { --accent: var(--accent-event); }
-    [data-mode="station"] { --accent: var(--accent-station); }
-    [data-mode="city"] { --accent: var(--accent-city); }
-
-    .mode-card:hover, .stage-card:hover {
-      transform: translateY(-3px);
-      background: var(--panel-hover);
-      border-color: var(--accent);
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      width: 100%;
-      flex-wrap: wrap;
-    }
-
-    .mode-code {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-    }
-
-    .status-badge {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.03);
-      white-space: nowrap;
-    }
-
-    .status-badge.ready { color: #69db7c; border-color: rgba(105, 219, 124, 0.45); }
-    .status-badge.missing { color: #ffa94d; border-color: rgba(255, 169, 77, 0.45); }
-    .status-badge.custom { color: #74c0fc; border-color: rgba(116, 192, 252, 0.45); }
-
-    .mode-title { margin: 0 0 8px; font-size: 22px; }
-    .mode-desc { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.65; }
-
-    .mode-meta {
-      list-style: none;
-      padding: 0;
-      margin: 0 0 20px;
-      display: grid;
-      gap: 6px;
-      font-size: 12px;
-      color: #c5d0de;
-    }
-
-    .card-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      width: 100%;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--accent);
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .stage-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .stage-title-group h2 { margin: 0; font-size: 26px; }
-    .stage-title-group p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-
-    .notice {
-      margin-top: 22px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    .hidden { display: none; }
-
-    dialog {
-      max-width: 640px;
-      width: calc(100% - 32px);
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-    }
-
-    dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
-
-    dialog pre {
-      background: #0e1217;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      font-size: 12px;
-      line-height: 1.6;
-      overflow-x: auto;
-      color: #d6e0ec;
-    }
-
-    .dialog-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
-
-    @media (max-width: 600px) {
-      header { padding: 24px 16px 12px; }
-      main { padding: 12px 16px 40px; }
-      .mode-card, .stage-card { padding: 18px; }
-    }
+    a.go { background: var(--accent); color: #0b111a; border-color: var(--accent); }
+    button { background: var(--panel); color: var(--text); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    textarea { width: 100%; min-height: 120px; background: #0f141c; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <div class="brand-tag">CROWD SIMULATION SUITE</div>
       <h1>CROWD FLOW</h1>
-      <p class="subtitle" id="headerSubtitle">
-        ライブ会場・ターミナル駅・街路の群衆整理シミュレーター。<br />
-        モードを選ぶとステージセレクトへ進みます。
-      </p>
-    </div>
-    <div class="header-actions">
-      <button type="button" class="ghost-btn" id="openGuideBtn">構成・引き継ぎメモ</button>
+      <div class="sub">ステージ追加に自動追従するモード／ステージセレクト</div>
     </div>
   </header>
+  <main class="modes" id="modesRoot"></main>
 
-  <main>
-    <!-- モード選択ビュー（MODES 配列から自動生成） -->
-    <section id="modeView">
-      <div class="modes-grid" id="modesGrid" aria-label="モード選択"></div>
-    </section>
-
-    <!-- ステージセレクトビュー（各 mode.stages 配列から自動生成） -->
-    <section id="stageView" class="hidden" aria-label="ステージ選択">
-      <div class="stage-header">
-        <div class="stage-title-group">
-          <span class="mode-code" id="stageModeLabel">MODE</span>
-          <h2 id="stageModeTitle">ステージ選択</h2>
-          <p id="stageModeDesc"></p>
-        </div>
-        <button type="button" class="ghost-btn" id="backToModesBtn">← モード選択に戻る</button>
+  <div class="modal-backdrop" id="memoModal">
+    <div class="modal">
+      <strong id="memoTitle">メモ</strong>
+      <textarea id="memoText" placeholder="攻略・配置メモを記入"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button id="memoClose">閉じる</button>
+        <button class="go" id="memoSave" style="color:#0b111a;">保存</button>
       </div>
-      <div class="stages-grid" id="stagesGrid"></div>
-    </section>
-
-    <div class="notice" id="envNotice">
-      モード選択後にステージを選ぶと、<strong>?stage=...</strong> 付きで各モードHTMLへ遷移します。
     </div>
-  </main>
-
-  <dialog id="guideDialog">
-    <h3 style="margin-top:0;">フォルダ構成と引き継ぎルール</h3>
-    <pre>crowd_flow/
-├── index.html          （モード選択＋ステージセレクト・自動生成）
-├── modes/
-│   ├── event.html      （event crowd）
-│   ├── station.html    （station crowd・4ステージ対応）
-│   └── city.html       （city crowd）
-└── shared/
-    └── style.css       （任意・共通スタイル）
-
-・遷移例：./modes/station.html?stage=kasai-custom
-・各モード側には &lt;a href="../index.html"&gt;← TOP&lt;/a&gt; を配置する。
-・MODES[mode].stages に1件追加すると、件数表示とカードが自動反映。</pre>
-    <div class="dialog-foot">
-      <button type="button" class="ghost-btn" id="closeGuideBtn">閉じる</button>
-    </div>
-  </dialog>
+  </div>
 
   <script>
-    // ここにステージや検証用マップを1件追加するだけで、件数表示・カード・?stage= 遷移が自動生成されます
-    const MODES = {
-      event: {
-        order: "MODE 01",
-        code: "MODE 01 · EVENT CROWD",
-        title: "event crowd",
-        stageTitle: "event crowd — ステージ選択",
-        desc: "LIVE FAN FLOW を統合したイベント観客整理モード。入場列・物販・規制退場の流れを捌きます。",
-        stageDesc: "LIVE FAN FLOW ベースの会場・ゲート誘導ステージを選択してください。",
-        file: "./modes/event.html",
-        fileLabel: "modes/event.html",
+    const CATALOG = [
+      {
+        id: 'event', title: 'event crowd', path: './modes/event.html',
         stages: [
-          { id: "arena-rush", name: "Stage 1: アリーナ入場ラッシュ", difficulty: "★☆☆", note: "3ゲート（G1〜G3）と待機列の折り返しを捌く基本ステージ。" },
-          { id: "goods-queue", name: "Stage 2: 物販列＆導線分離", difficulty: "★★☆", note: "滞留しやすい物販エリアと入場レーンの干渉を抑える。" },
-          { id: "regulated-exit", name: "Stage 3: 終演後・規制退場", difficulty: "★★★", note: "ブロック単位の解放と出口詰まりを両立させる高難度戦。" }
+          { id: 'arena-rush', label: 'アリーナ入場ラッシュ' },
+          { id: 'gate-split', label: 'ゲート分散整理' },
+          { id: 'encore-exit', label: '終演一斉退場' }
         ]
       },
-      station: {
-        order: "MODE 02",
-        code: "MODE 02 · STATION CROWD",
-        title: "station crowd",
-        stageTitle: "station crowd — ステージ選択",
-        desc: "始発から終電までの乗客出入りを整える駅構内モード。改札・階段・乗換導線の詰まりを解消します。",
-        stageDesc: "改札・階段・コンコース交差および検証用マップを選択してください。",
-        file: "./modes/station.html",
-        fileLabel: "modes/station.html",
+      {
+        id: 'station', title: 'station crowd', path: './modes/station.html',
         stages: [
-          { id: "morning-gate", name: "Stage 1: 朝の改札ラッシュ", difficulty: "★☆☆", note: "集中する改札機へスタッフを割り振り滞留を解消。" },
-          { id: "stair-cross", name: "Stage 2: 階段・コンコース交差", difficulty: "★★☆", note: "上り・下り客の交差によるボトルネックを緩和。" },
-          { id: "last-train", name: "Stage 3: 終電ダッシュ・逆流混在", difficulty: "★★★", note: "複数路線からの乗換客と逆流を短時間で捌く高難度戦。" },
-          { id: "kasai-custom", name: "Stage 4: 葛西駅モチーフ・検証用", difficulty: "LAB", badge: "検証用", note: "マップ制作モード・localStorage保存・流場挙動を検証するカスタム枠。" }
+          { id: 'morning-gate', label: '朝の改札ラッシュ' },
+          { id: 'stair-cross', label: '乗換コンコース交差' },
+          { id: 'last-train', label: '終電・逆流混在' },
+          { id: 'kasai-custom', label: '葛西駅モチーフ（検証用）' }
         ]
       },
-      city: {
-        order: "MODE 03",
-        code: "MODE 03 · CITY CROWD",
-        title: "city crowd",
-        stageTitle: "city crowd — ステージ選択",
-        desc: "渋谷・新宿・池袋のような街路や交差点の歩行者流を整えるモード。歩道幅や横断歩道の詰まりを改善します。",
-        stageDesc: "交差点・歩道・商業エリアの街路ステージを選択してください。",
-        file: "./modes/city.html",
-        fileLabel: "modes/city.html",
+      {
+        id: 'city', title: 'city crowd', path: './modes/city.html',
         stages: [
-          { id: "scramble-sidewalk", name: "Stage 1: 駅前スクランブル歩道", difficulty: "★☆☆", note: "信号待ち滞留と柱・案内板まわりの詰まりを整理。" },
-          { id: "photo-stop", name: "Stage 2: 立ち止まり多発ストリート", difficulty: "★★☆", note: "撮影・待ち合わせによる減速帯をレーン分割で回避。" },
-          { id: "festival-avenue", name: "Stage 3: イベント通り大混雑", difficulty: "★★★", note: "複数方向の合流と横断歩道クリアを同時に達成。" }
+          { id: 'crosswalk-peak', label: 'スクランブル交差点' },
+          { id: 'shopping-arc', label: '商店街・歩道整理' },
+          { id: 'festival-lane', label: 'イベント沿道規制' }
         ]
       }
+    ];
+
+    const MEMO_KEY = 'crowd_flow_stage_memos_v1';
+    let memos = JSON.parse(localStorage.getItem(MEMO_KEY) || '{}');
+    let activeKey = null;
+
+    function detectStatus(modeId, stageId) {
+      if (modeId === 'station') {
+        const hasV2 = Boolean(localStorage.getItem(`crowd_flow_station_v2_${stageId}`));
+        return hasV2 ? 'カスタム保存済' : (stageId === 'kasai-custom' ? '検証プリセット' : '標準');
+      }
+      return '準備中';
+    }
+
+    function render() {
+      const root = document.getElementById('modesRoot');
+      root.innerHTML = CATALOG.map(mode => `
+        <section class="mode-card">
+          <div class="mode-head">
+            <strong>${mode.title}</strong>
+            <span class="sub">${mode.stages.length} ステージ</span>
+          </div>
+          <div class="stage-list">
+            ${mode.stages.map(st => {
+              const key = `${mode.id}:${st.id}`;
+              const memoBadge = memos[key] ? '・メモあり' : '';
+              return `
+                <div class="stage-item">
+                  <div>
+                    <div><strong>${st.id}</strong> — ${st.label}</div>
+                    <div class="stage-meta">${detectStatus(mode.id, st.id)}${memoBadge}</div>
+                  </div>
+                  <div class="stage-actions">
+                    <button onclick="openMemo('${key}', '${mode.title} / ${st.id}')">メモ</button>
+                    <a class="go" href="${mode.path}?stage=${encodeURIComponent(st.id)}">開く</a>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    window.openMemo = (key, title) => {
+      activeKey = key;
+      document.getElementById('memoTitle').textContent = title;
+      document.getElementById('memoText').value = memos[key] || '';
+      document.getElementById('memoModal').classList.add('open');
     };
-
-    const modesGrid = document.getElementById("modesGrid");
-    const modeView = document.getElementById("modeView");
-    const stageView = document.getElementById("stageView");
-    const stagesGrid = document.getElementById("stagesGrid");
-    const stageModeLabel = document.getElementById("stageModeLabel");
-    const stageModeTitle = document.getElementById("stageModeTitle");
-    const stageModeDesc = document.getElementById("stageModeDesc");
-
-    function renderModeCards() {
-      modesGrid.innerHTML = "";
-
-      Object.entries(MODES).forEach(([modeKey, mode]) => {
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "mode-card";
-        card.dataset.mode = modeKey;
-        card.dataset.openMode = modeKey;
-
-        const top = document.createElement("div");
-        const cardTop = document.createElement("div");
-        cardTop.className = "card-top";
-
-        const codeEl = document.createElement("span");
-        codeEl.className = "mode-code";
-        codeEl.textContent = mode.order;
-
-        const badgeEl = document.createElement("span");
-        badgeEl.className = "status-badge";
-        badgeEl.dataset.statusFor = mode.file;
-        badgeEl.textContent = "確認中";
-
-        cardTop.append(codeEl, badgeEl);
-
-        const titleEl = document.createElement("h2");
-        titleEl.className = "mode-title";
-        titleEl.textContent = mode.title;
-
-        const descEl = document.createElement("p");
-        descEl.className = "mode-desc";
-        descEl.textContent = mode.desc;
-
-        const metaEl = document.createElement("ul");
-        metaEl.className = "mode-meta";
-
-        const fileLi = document.createElement("li");
-        fileLi.textContent = `ファイル: ${mode.fileLabel}`;
-
-        const countLi = document.createElement("li");
-        countLi.textContent = `ステージ数: ${mode.stages.length}`;
-
-        metaEl.append(fileLi, countLi);
-        top.append(cardTop, titleEl, descEl, metaEl);
-
-        const footer = document.createElement("div");
-        footer.className = "card-footer";
-        footer.innerHTML = "<span>ステージを選ぶ</span><span>→</span>";
-
-        card.append(top, footer);
-        card.addEventListener("click", () => openStageSelect(modeKey));
-        modesGrid.appendChild(card);
-      });
-    }
-
-    function openStageSelect(modeKey) {
-      const mode = MODES[modeKey];
-      if (!mode) return;
-
-      stageView.dataset.mode = modeKey;
-      stageModeLabel.textContent = mode.code;
-      stageModeTitle.textContent = mode.stageTitle;
-      stageModeDesc.textContent = mode.stageDesc;
-
-      stagesGrid.innerHTML = "";
-      mode.stages.forEach((st) => {
-        const link = document.createElement("a");
-        link.className = "stage-card";
-        link.dataset.mode = modeKey;
-        link.href = `${mode.file}?stage=${encodeURIComponent(st.id)}`;
-
-        const content = document.createElement("div");
-        const cardTop = document.createElement("div");
-        cardTop.className = "card-top";
-
-        const diffEl = document.createElement("span");
-        diffEl.className = "mode-code";
-        diffEl.textContent = st.difficulty;
-
-        const idBadge = document.createElement("span");
-        idBadge.className = st.badge ? "status-badge custom" : "status-badge";
-        idBadge.textContent = st.badge ? `${st.badge} · ${st.id}` : `STAGE ID: ${st.id}`;
-
-        cardTop.append(diffEl, idBadge);
-
-        const nameEl = document.createElement("h3");
-        nameEl.className = "mode-title";
-        nameEl.style.fontSize = "19px";
-        nameEl.textContent = st.name;
-
-        const noteEl = document.createElement("p");
-        noteEl.className = "mode-desc";
-        noteEl.style.marginBottom = "14px";
-        noteEl.textContent = st.note;
-
-        content.append(cardTop, nameEl, noteEl);
-
-        const footer = document.createElement("div");
-        footer.className = "card-footer";
-        footer.innerHTML = "<span>このステージで開始</span><span>→</span>";
-
-        link.append(content, footer);
-        stagesGrid.appendChild(link);
-      });
-
-      modeView.classList.add("hidden");
-      stageView.classList.remove("hidden");
-    }
-
-    function checkModeFiles() {
-      const badges = document.querySelectorAll("[data-status-for]");
-      if (location.protocol === "file:") {
-        badges.forEach((el) => { el.textContent = "ローカル配置前提"; });
-        document.getElementById("envNotice").innerHTML =
-          "現在 <strong>file://</strong> で開いているため存在チェックは省略中です。ステージを選ぶと <strong>?stage=...</strong> 付きで各モードへ遷移します。";
-        return;
-      }
-
-      badges.forEach(async (el) => {
-        const target = el.getAttribute("data-status-for");
-        try {
-          const res = await fetch(target, { method: "HEAD" });
-          if (res.ok) {
-            el.textContent = "配置済み";
-            el.classList.add("ready");
-          } else {
-            el.textContent = "未配置（準備中）";
-            el.classList.add("missing");
-          }
-        } catch {
-          el.textContent = "未配置（準備中）";
-          el.classList.add("missing");
-        }
-      });
-    }
-
-    document.getElementById("backToModesBtn").addEventListener("click", () => {
-      stageView.classList.add("hidden");
-      modeView.classList.remove("hidden");
+    document.getElementById('memoClose').addEventListener('click', () => document.getElementById('memoModal').classList.remove('open'));
+    document.getElementById('memoSave').addEventListener('click', () => {
+      if (!activeKey) return;
+      memos[activeKey] = document.getElementById('memoText').value;
+      localStorage.setItem(MEMO_KEY, JSON.stringify(memos));
+      document.getElementById('memoModal').classList.remove('open');
+      render();
     });
 
-    const dialog = document.getElementById("guideDialog");
-    document.getElementById("openGuideBtn").addEventListener("click", () => dialog.showModal());
-    document.getElementById("closeGuideBtn").addEventListener("click", () => dialog.close());
-
-    renderModeCards();
-    checkModeFiles();
+    render();
   </script>
 </body>
 </html>
