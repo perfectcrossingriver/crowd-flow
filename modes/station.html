@@ -16,6 +16,8 @@
       --danger: #ff6b6b;
       --warn: #fcc419;
       --ok: #51cf66;
+      --esc: #38d9a9;
+      --elv: #b197fc;
       --border: #2c3749;
     }
 
@@ -61,10 +63,6 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       background: var(--bg-card);
-      transition: background 0.15s;
-    }
-    .back-link:hover {
-      background: var(--accent-dim);
     }
 
     .title-wrap {
@@ -85,31 +83,26 @@
 
     .header-controls {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
     }
 
-    button {
+    button, select, input[type="number"] {
       font-family: inherit;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: var(--text-main);
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 7px 12px;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
+      padding: 6px 10px;
     }
-    button:hover {
-      border-color: var(--accent);
-    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
     button.primary {
       background: var(--accent);
       color: #0b111a;
       border-color: var(--accent);
-    }
-    button.primary:hover {
-      filter: brightness(1.08);
     }
     button.active {
       background: var(--accent-dim);
@@ -132,17 +125,8 @@
       padding: 8px 10px;
       text-align: center;
     }
-    .hud-label {
-      font-size: 0.7rem;
-      color: var(--text-sub);
-      display: block;
-      margin-bottom: 2px;
-    }
-    .hud-value {
-      font-size: 1.15rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
+    .hud-label { font-size: 0.7rem; color: var(--text-sub); display: block; }
+    .hud-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .hud-value.congestion-warn { color: var(--warn); }
     .hud-value.congestion-danger { color: var(--danger); }
 
@@ -155,9 +139,9 @@
       gap: 10px;
     }
 
-    .toolbar {
+    .toolbar, .editor-panel {
       width: 100%;
-      max-width: 900px;
+      max-width: 960px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -168,24 +152,45 @@
       border-radius: 8px;
       padding: 8px 10px;
     }
-    .tool-group {
+    .editor-panel { display: none; flex-direction: column; align-items: stretch; }
+    .editor-panel.open { display: flex; }
+
+    .tool-group, .editor-row {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
     }
-    .tool-hint {
+    .tool-hint { font-size: 0.75rem; color: var(--text-sub); }
+
+    .field-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 0.75rem;
       color: var(--text-sub);
+    }
+    .field-box input[type="number"] { width: 68px; padding: 4px 6px; }
+
+    textarea {
+      width: 100%;
+      min-height: 78px;
+      background: #10151d;
+      color: #d8e4f2;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
     }
 
     .canvas-wrap {
       width: 100%;
-      max-width: 900px;
+      max-width: 960px;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
-      position: relative;
       touch-action: none;
     }
 
@@ -199,31 +204,16 @@
 
     .legend {
       width: 100%;
-      max-width: 900px;
+      max-width: 960px;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       font-size: 0.75rem;
       color: var(--text-sub);
-      padding: 2px 4px;
     }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      display: inline-block;
-    }
-    .box {
-      width: 12px;
-      height: 8px;
-      border-radius: 2px;
-      display: inline-block;
-    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .box { width: 12px; height: 8px; border-radius: 2px; display: inline-block; }
   </style>
 </head>
 <body>
@@ -239,6 +229,7 @@
     <div class="header-controls">
       <button id="btnToggle" class="primary">開始</button>
       <button id="btnReset">リセット</button>
+      <button id="btnEditor">マップ編集</button>
     </div>
   </header>
 
@@ -259,13 +250,45 @@
 
   <main>
     <div class="toolbar">
-      <div class="tool-group">
+      <div class="tool-group" id="playTools">
         <button class="tool-btn active" data-tool="staff">案内スタッフ (残<span id="staffLeft">6</span>)</button>
         <button class="tool-btn" data-tool="barrier">仕切り・レーン (残<span id="barrierLeft">16</span>)</button>
         <button class="tool-btn" data-tool="remove">撤去</button>
       </div>
       <div class="tool-hint" id="toolHint">画面をクリック/タップして配置</div>
     </div>
+
+    <section class="editor-panel" id="editorPanel">
+      <div class="editor-row">
+        <strong style="font-size:0.82rem; color:var(--accent);">マップ制作モード</strong>
+        <button class="ed-tool active" data-ed="select">選択・移動</button>
+        <button class="ed-tool" data-ed="gate">改札</button>
+        <button class="ed-tool" data-ed="stairs">階段</button>
+        <button class="ed-tool" data-ed="escalator">エスカレーター</button>
+        <button class="ed-tool" data-ed="elevator">エレベーター</button>
+        <button class="ed-tool" data-ed="wall">壁</button>
+        <button class="ed-tool" data-ed="erase">削除</button>
+      </div>
+      <div class="editor-row" id="inspectorRow">
+        <span class="field-box">X <input type="number" id="propX" step="5"></span>
+        <span class="field-box">Y <input type="number" id="propY" step="5"></span>
+        <span class="field-box">幅 <input type="number" id="propW" min="12" step="5"></span>
+        <span class="field-box">高 <input type="number" id="propH" min="12" step="5"></span>
+        <span class="field-box">流れ向き
+          <select id="propDir">
+            <option value="0">双方向/固定</option>
+            <option value="1">右へ(→)</option>
+            <option value="-1">左へ(←)</option>
+          </select>
+        </span>
+        <button id="btnApplyProp">反映</button>
+        <button id="btnSaveLocal">保存</button>
+        <button id="btnLoadDefault">初期配置に戻す</button>
+        <button id="btnExportJson">JSON出力</button>
+        <button id="btnImportJson">JSON読込</button>
+      </div>
+      <textarea id="jsonArea" placeholder="ここにマップJSONが出力・貼り付けできます"></textarea>
+    </section>
 
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="800" height="500"></canvas>
@@ -275,138 +298,102 @@
       <div class="legend-item"><span class="dot" style="background:#4dabf7;"></span>乗客（順流）</div>
       <div class="legend-item"><span class="dot" style="background:#fcc419;"></span>逆流・急ぎ客</div>
       <div class="legend-item"><span class="dot" style="background:#ff6b6b;"></span>滞留中</div>
-      <div class="legend-item"><span class="dot" style="background:#51cf66;"></span>案内スタッフ（周囲を誘導・加速）</div>
-      <div class="legend-item"><span class="box" style="background:#74c0fc;"></span>仕切り（通行規制）</div>
-      <div class="legend-item"><span class="box" style="background:#38465d; border:1px solid #4dabf7;"></span>改札機 / 階段</div>
+      <div class="legend-item"><span class="dot" style="background:#51cf66;"></span>案内スタッフ</div>
+      <div class="legend-item"><span class="box" style="background:#4dabf7;"></span>改札</div>
+      <div class="legend-item"><span class="box" style="background:#6c83a3;"></span>階段</div>
+      <div class="legend-item"><span class="box" style="background:#38d9a9;"></span>エスカレーター</div>
+      <div class="legend-item"><span class="box" style="background:#b197fc;"></span>エレベーター</div>
     </div>
   </main>
-
-  <script>
-    const STAGES = {
+<script>
+    const BASE_STAGES = {
       'morning-gate': {
         id: 'morning-gate',
         name: 'STAGE 1: morning-gate（朝の改札ラッシュ）',
-        spawnRate: 2.3,
-        reverseRatio: 0.12,
-        staffLimit: 6,
-        barrierLimit: 16,
-        walls: [
-          { x: 380, y: 0,   w: 28, h: 70,  type: 'wall' },
-          { x: 380, y: 120, w: 28, h: 55,  type: 'gate' },
-          { x: 380, y: 220, w: 28, h: 55,  type: 'gate' },
-          { x: 380, y: 320, w: 28, h: 55,  type: 'gate' },
-          { x: 380, y: 420, w: 28, h: 80,  type: 'wall' },
-        ],
-        stairs: [
-          { x: 640, y: 60,  w: 110, h: 120, label: '1・2番線 階段' },
-          { x: 640, y: 320, w: 110, h: 120, label: '3・4番線 階段' },
-        ],
-        spawns: [
-          { x: 25, y: 120, dir: 1 },
-          { x: 25, y: 250, dir: 1 },
-          { x: 25, y: 380, dir: 1 },
-        ],
-        reverseSpawns: [
-          { x: 775, y: 120, dir: -1 },
-          { x: 775, y: 380, dir: -1 },
-        ],
-        goalsRight: [
-          { x: 765, y: 120 },
-          { x: 765, y: 380 },
-        ],
-        goalsLeft: [
-          { x: 10, y: 250 },
-        ],
-        zones: [
-          { x: 0,   y: 0, w: 380, h: 500, label: '改札外コンコース', color: 'rgba(255,255,255,0.015)' },
-          { x: 408, y: 0, w: 392, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
+        spawnRate: 2.3, reverseRatio: 0.12, staffLimit: 6, barrierLimit: 16,
+        objects: [
+          { id: 'w1', type: 'wall',  x: 380, y: 0,   w: 28, h: 70,  dir: 0, label: '' },
+          { id: 'g1', type: 'gate',  x: 380, y: 120, w: 28, h: 55,  dir: 1, label: '改札' },
+          { id: 'g2', type: 'gate',  x: 380, y: 220, w: 28, h: 55,  dir: 1, label: '改札' },
+          { id: 'g3', type: 'gate',  x: 380, y: 320, w: 28, h: 55,  dir: 1, label: '改札' },
+          { id: 'w2', type: 'wall',  x: 380, y: 420, w: 28, h: 80,  dir: 0, label: '' },
+          { id: 's1', type: 'stairs',x: 640, y: 60,  w: 110,h: 120, dir: 1, label: '1・2番線 階段' },
+          { id: 's2', type: 'stairs',x: 640, y: 320, w: 110,h: 120, dir: 1, label: '3・4番線 階段' },
         ]
       },
       'stair-cross': {
         id: 'stair-cross',
         name: 'STAGE 2: stair-cross（階段・コンコース交差）',
-        spawnRate: 2.8,
-        reverseRatio: 0.35,
-        staffLimit: 7,
-        barrierLimit: 20,
-        walls: [
-          { x: 260, y: 190, w: 40, h: 120, type: 'wall' },
-          { x: 500, y: 190, w: 40, h: 120, type: 'wall' },
-          { x: 170, y: 0,   w: 24, h: 65,  type: 'gate' },
-          { x: 170, y: 435, w: 24, h: 65,  type: 'gate' },
-        ],
-        stairs: [
-          { x: 320, y: 185, w: 160, h: 130, label: '中央乗換階段' },
-          { x: 645, y: 40,  w: 110, h: 110, label: '北口改札' },
-          { x: 645, y: 350, w: 110, h: 110, label: '南口改札' },
-        ],
-        spawns: [
-          { x: 25, y: 100, dir: 1 },
-          { x: 25, y: 400, dir: 1 },
-        ],
-        reverseSpawns: [
-          { x: 775, y: 95,  dir: -1 },
-          { x: 775, y: 405, dir: -1 },
-        ],
-        goalsRight: [
-          { x: 765, y: 95 },
-          { x: 765, y: 405 },
-        ],
-        goalsLeft: [
-          { x: 10, y: 100 },
-          { x: 10, y: 400 },
-        ],
-        zones: [
-          { x: 0,   y: 0, w: 800, h: 500, label: '乗換コンコース（交差エリア）', color: 'rgba(77,171,247,0.02)' },
+        spawnRate: 2.8, reverseRatio: 0.35, staffLimit: 7, barrierLimit: 20,
+        objects: [
+          { id: 'w1', type: 'wall',  x: 260, y: 190, w: 40, h: 120, dir: 0, label: '' },
+          { id: 'w2', type: 'wall',  x: 500, y: 190, w: 40, h: 120, dir: 0, label: '' },
+          { id: 'g1', type: 'gate',  x: 170, y: 0,   w: 24, h: 65,  dir: 0, label: '改札' },
+          { id: 'g2', type: 'gate',  x: 170, y: 435, w: 24, h: 65,  dir: 0, label: '改札' },
+          { id: 's1', type: 'stairs',x: 320, y: 185, w: 160,h: 130, dir: 0, label: '中央乗換階段' },
+          { id: 's2', type: 'stairs',x: 645, y: 40,  w: 110,h: 110, dir: 1, label: '北口' },
+          { id: 's3', type: 'stairs',x: 645, y: 350, w: 110,h: 110, dir: 1, label: '南口' },
         ]
       },
       'last-train': {
         id: 'last-train',
         name: 'STAGE 3: last-train（終電ダッシュ・逆流混在）',
-        spawnRate: 3.4,
-        reverseRatio: 0.45,
-        staffLimit: 8,
-        barrierLimit: 24,
-        walls: [
-          { x: 340, y: 0,   w: 32, h: 150, type: 'wall' },
-          { x: 340, y: 215, w: 32, h: 70,  type: 'gate' },
-          { x: 340, y: 350, w: 32, h: 150, type: 'wall' },
-          { x: 560, y: 170, w: 28, h: 160, type: 'wall' },
-        ],
-        stairs: [
-          { x: 640, y: 40,  w: 120, h: 130, label: '最終電車ホーム' },
-          { x: 640, y: 330, w: 120, h: 130, label: '最終バス連絡口' },
-        ],
-        spawns: [
-          { x: 25, y: 190, dir: 1 },
-          { x: 25, y: 310, dir: 1 },
-        ],
-        reverseSpawns: [
-          { x: 775, y: 105, dir: -1 },
-          { x: 775, y: 395, dir: -1 },
-        ],
-        goalsRight: [
-          { x: 765, y: 105 },
-          { x: 765, y: 395 },
-        ],
-        goalsLeft: [
-          { x: 10, y: 250 },
-        ],
-        zones: [
-          { x: 0,   y: 0, w: 340, h: 500, label: '改札外（駆け込みエリア）', color: 'rgba(255,107,107,0.03)' },
-          { x: 372, y: 0, w: 428, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
+        spawnRate: 3.4, reverseRatio: 0.45, staffLimit: 8, barrierLimit: 24,
+        objects: [
+          { id: 'w1', type: 'wall',  x: 340, y: 0,   w: 32, h: 150, dir: 0, label: '' },
+          { id: 'g1', type: 'gate',  x: 340, y: 215, w: 32, h: 70,  dir: 0, label: '改札' },
+          { id: 'w2', type: 'wall',  x: 340, y: 350, w: 32, h: 150, dir: 0, label: '' },
+          { id: 'w3', type: 'wall',  x: 560, y: 170, w: 28, h: 160, dir: 0, label: '' },
+          { id: 's1', type: 'stairs',x: 640, y: 40,  w: 120,h: 130, dir: 1, label: '最終電車' },
+          { id: 's2', type: 'stairs',x: 640, y: 330, w: 120,h: 130, dir: 1, label: '最終バス' },
+        ]
+      },
+      'kasai-custom': {
+        id: 'kasai-custom',
+        name: 'STAGE 4: kasai-custom（葛西駅モチーフ・検証用）',
+        spawnRate: 2.6, reverseRatio: 0.25, staffLimit: 8, barrierLimit: 24,
+        objects: [
+          { id: 'kw1', type: 'wall',       x: 350, y: 0,   w: 24, h: 85,  dir: 0, label: '' },
+          { id: 'kg1', type: 'gate',       x: 350, y: 105, w: 24, h: 55,  dir: 1, label: '中央改札' },
+          { id: 'kg2', type: 'gate',       x: 350, y: 180, w: 24, h: 55,  dir: 1, label: '中央改札' },
+          { id: 'kg3', type: 'gate',       x: 350, y: 255, w: 24, h: 55,  dir: 0, label: '精算/IC' },
+          { id: 'kg4', type: 'gate',       x: 350, y: 330, w: 24, h: 55,  dir: -1,label: '出場改札' },
+          { id: 'kw2', type: 'wall',       x: 350, y: 405, w: 24, h: 95,  dir: 0, label: '' },
+          { id: 'ke1', type: 'escalator',  x: 540, y: 70,  w: 115,h: 46,  dir: 1, label: '上りES' },
+          { id: 'ks1', type: 'stairs',     x: 540, y: 130, w: 115,h: 65,  dir: 0, label: '1・2番線 階段' },
+          { id: 'kl1', type: 'elevator',   x: 540, y: 225, w: 56, h: 56,  dir: 0, label: 'EV' },
+          { id: 'ke2', type: 'escalator',  x: 540, y: 315, w: 115,h: 46,  dir: -1,label: '下りES' },
+          { id: 'ks2', type: 'stairs',     x: 540, y: 375, w: 115,h: 65,  dir: 0, label: '3・4番線 階段' },
         ]
       }
     };
-const params = new URLSearchParams(window.location.search);
+
+    const STORAGE_PREFIX = 'crowd_flow_station_map_v1_';
+    const params = new URLSearchParams(window.location.search);
     const stageParam = params.get('stage');
-    const currentStage = STAGES[stageParam] ? STAGES[stageParam] : STAGES['morning-gate'];
+    const baseStage = BASE_STAGES[stageParam] ? BASE_STAGES[stageParam] : BASE_STAGES['morning-gate'];
+
+    function cloneObjects(objs) { return objs.map(o => ({ ...o })); }
+    function loadStageObjects(stageId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_PREFIX + stageId);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return cloneObjects(parsed);
+        }
+      } catch (_) {}
+      return cloneObjects(BASE_STAGES[stageId].objects);
+    }
+
+    const currentStage = { ...baseStage, objects: loadStageObjects(baseStage.id) };
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas ? canvas.getContext('2d') : null;
     const stageNameEl = document.getElementById('stageName');
     const btnToggle = document.getElementById('btnToggle');
     const btnReset = document.getElementById('btnReset');
+    const btnEditor = document.getElementById('btnEditor');
+    const editorPanel = document.getElementById('editorPanel');
     const hudCongested = document.getElementById('hudCongested');
     const hudProcessed = document.getElementById('hudProcessed');
     const hudTime = document.getElementById('hudTime');
@@ -414,39 +401,99 @@ const params = new URLSearchParams(window.location.search);
     const barrierLeftEl = document.getElementById('barrierLeft');
     const toolHint = document.getElementById('toolHint');
     const toolButtons = document.querySelectorAll('.tool-btn');
+    const edButtons = document.querySelectorAll('.ed-tool');
+    const propX = document.getElementById('propX');
+    const propY = document.getElementById('propY');
+    const propW = document.getElementById('propW');
+    const propH = document.getElementById('propH');
+    const propDir = document.getElementById('propDir');
+    const jsonArea = document.getElementById('jsonArea');
 
     stageNameEl.textContent = currentStage.name;
 
-    let running = false;
-    let elapsedTime = 0;
-    let spawnAcc = 0;
-    let processedCount = 0;
-    let congestedCount = 0;
-    let currentTool = 'staff';
+    let running = false, editorMode = false, elapsedTime = 0, spawnAcc = 0, processedCount = 0, congestedCount = 0;
+    let currentTool = 'staff', editorTool = 'select', selectedObjId = null, dragState = null;
+    let agents = [], staffList = [], barrierList = [];
 
-    let agents = [];
-    let staffList = [];
-    let barrierList = [];
+    const AGENT_RADIUS = 5.5, STAFF_RADIUS = 11, STAFF_EFFECT_RADIUS = 76, BARRIER_SIZE = { w: 18, h: 36 };
+    const CELL = 20, COLS = Math.ceil(800 / CELL), ROWS = Math.ceil(500 / CELL);
+    let flowRight = [], flowLeft = [];
 
-    const AGENT_RADIUS = 5.5;
-    const STAFF_RADIUS = 11;
-    const STAFF_EFFECT_RADIUS = 72;
-    const BARRIER_SIZE = { w: 18, h: 36 };
+    function getSolidRects() { return [...currentStage.objects.filter(o => o.type === 'wall'), ...barrierList]; }
+    function rectOverlapsCell(rx, ry, rw, rh, cx, cy, cw, ch) { return rx < cx + cw && rx + rw > cx && ry < cy + ch && ry + rh > cy; }
+
+    function buildFlowFields() {
+      const blocked = new Uint8Array(COLS * ROWS);
+      const walls = currentStage.objects.filter(o => o.type === 'wall');
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cx = c * CELL, cy = r * CELL;
+          for (const w of walls) {
+            if (rectOverlapsCell(w.x - 4, w.y - 4, w.w + 8, w.h + 8, cx, cy, CELL, CELL)) {
+              blocked[r * COLS + c] = 1; break;
+            }
+          }
+        }
+      }
+      function computeField(targetCol) {
+        const dist = new Int32Array(COLS * ROWS).fill(999999);
+        const q = [];
+        for (let r = 0; r < ROWS; r++) {
+          const idx = r * COLS + targetCol;
+          if (!blocked[idx]) { dist[idx] = 0; q.push(idx); }
+        }
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        let head = 0;
+        while (head < q.length) {
+          const cur = q[head++], cr = Math.floor(cur / COLS), cc = cur % COLS;
+          for (const [dc, dr] of dirs) {
+            const nc = cc + dc, nr = cr + dr;
+            if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+            const nIdx = nr * COLS + nc;
+            if (blocked[nIdx]) continue;
+            const step = (dc !== 0 && dr !== 0) ? 14 : 10;
+            if (dist[cur] + step < dist[nIdx]) { dist[nIdx] = dist[cur] + step; q.push(nIdx); }
+          }
+        }
+        const field = new Array(COLS * ROWS);
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            let bestX = targetCol > c ? 1 : -1, bestY = 0, bestD = dist[r * COLS + c];
+            for (const [dc, dr] of dirs) {
+              const nc = c + dc, nr = r + dr;
+              if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+              const d = dist[nr * COLS + nc];
+              if (d < bestD) { bestD = d; bestX = dc; bestY = dr; }
+            }
+            const len = Math.hypot(bestX, bestY) || 1;
+            field[r * COLS + c] = { x: bestX / len, y: bestY / len };
+          }
+        }
+        return field;
+      }
+      flowRight = computeField(COLS - 1);
+      flowLeft = computeField(0);
+    }
+
+    function sampleFlow(field, x, y) {
+      const c = Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL)));
+      const r = Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL)));
+      return field[r * COLS + c] || { x: 1, y: 0 };
+    }
+
+    function syncInspector() {
+      const obj = currentStage.objects.find(o => o.id === selectedObjId);
+      if (!obj) return;
+      propX.value = Math.round(obj.x); propY.value = Math.round(obj.y);
+      propW.value = Math.round(obj.w); propH.value = Math.round(obj.h);
+      propDir.value = String(obj.dir || 0);
+    }
 
     function resetGame() {
-      running = false;
-      btnToggle.textContent = '開始';
-      btnToggle.classList.add('primary');
-      elapsedTime = 0;
-      spawnAcc = 0;
-      processedCount = 0;
-      congestedCount = 0;
-      agents = [];
-      staffList = [];
-      barrierList = [];
-      updateHUD();
-      updateToolCounts();
-      draw();
+      running = false; btnToggle.textContent = '開始'; btnToggle.classList.add('primary');
+      elapsedTime = 0; spawnAcc = 0; processedCount = 0; congestedCount = 0;
+      agents = []; staffList = []; barrierList = [];
+      buildFlowFields(); updateHUD(); updateToolCounts(); draw();
     }
 
     function updateToolCounts() {
@@ -455,9 +502,7 @@ const params = new URLSearchParams(window.location.search);
     }
 
     function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     }
 
     function updateHUD() {
@@ -465,325 +510,247 @@ const params = new URLSearchParams(window.location.search);
       hudCongested.className = 'hud-value';
       if (congestedCount >= 25) hudCongested.classList.add('congestion-danger');
       else if (congestedCount >= 12) hudCongested.classList.add('congestion-warn');
-
       hudProcessed.textContent = processedCount;
       hudTime.textContent = formatTime(elapsedTime);
     }
 
     function spawnAgent() {
       const isReverse = Math.random() < currentStage.reverseRatio;
-      const list = isReverse ? currentStage.reverseSpawns : currentStage.spawns;
-      const sp = list[Math.floor(Math.random() * list.length)];
-      const goals = isReverse ? currentStage.goalsLeft : currentStage.goalsRight;
-      const goal = goals[Math.floor(Math.random() * goals.length)];
-
       agents.push({
-        x: sp.x + (Math.random() - 0.5) * 16,
-        y: sp.y + (Math.random() - 0.5) * 50,
-        vx: 0,
-        vy: 0,
-        goalX: goal.x,
-        goalY: goal.y + (Math.random() - 0.5) * 40,
-        baseSpeed: isReverse ? 68 + Math.random() * 18 : 56 + Math.random() * 18,
-        isReverse,
-        congested: false,
+        x: isReverse ? 782 : 18, y: 70 + Math.random() * 360, vx: 0, vy: 0,
+        baseSpeed: isReverse ? 66 + Math.random() * 16 : 56 + Math.random() * 16,
+        isReverse, congested: false
       });
     }
 
     function resolveRectCollision(agent, rect) {
-      const nearestX = Math.max(rect.x, Math.min(agent.x, rect.x + rect.w));
-      const nearestY = Math.max(rect.y, Math.min(agent.y, rect.y + rect.h));
-      const dx = agent.x - nearestX;
-      const dy = agent.y - nearestY;
-      const distSq = dx * dx + dy * dy;
-      if (distSq < AGENT_RADIUS * AGENT_RADIUS) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        const overlap = AGENT_RADIUS - dist;
-        agent.x += (dx / dist) * overlap;
-        agent.y += (dy / dist) * overlap;
+      const nx = Math.max(rect.x, Math.min(agent.x, rect.x + rect.w));
+      const ny = Math.max(rect.y, Math.min(agent.y, rect.y + rect.h));
+      const dx = agent.x - nx, dy = agent.y - ny, dSq = dx * dx + dy * dy;
+      if (dSq < AGENT_RADIUS * AGENT_RADIUS) {
+        const d = Math.sqrt(dSq) || 0.001, ov = AGENT_RADIUS - d;
+        agent.x += (dx / d) * ov; agent.y += (dy / d) * ov;
       }
     }
 
     function stepSimulation(dt) {
       elapsedTime += dt;
       spawnAcc += dt * currentStage.spawnRate;
-      while (spawnAcc >= 1) {
-        if (agents.length < 180) spawnAgent();
-        spawnAcc -= 1;
-      }
-
-      const obstacles = [...currentStage.walls, ...barrierList];
+      while (spawnAcc >= 1) { if (agents.length < 180) spawnAgent(); spawnAcc -= 1; }
+      const solids = getSolidRects();
       let curCongested = 0;
 
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
+        const baseFlow = sampleFlow(a.isReverse ? flowLeft : flowRight, a.x, a.y);
+        let dirX = baseFlow.x, dirY = baseFlow.y, speedMult = 1.0;
 
-        const gx = a.goalX - a.x;
-        const gy = a.goalY - a.y;
-        const gDist = Math.hypot(gx, gy) || 1;
-        let dirX = gx / gDist;
-        let dirY = gy / gDist;
-
-        let speedMult = 1.0;
-        for (const st of staffList) {
-          const sx = a.x - st.x;
-          const sy = a.y - st.y;
-          const sDist = Math.hypot(sx, sy);
-          if (sDist < STAFF_EFFECT_RADIUS) {
-            speedMult = 1.45;
-            dirX = dirX * 1.15;
-            dirY = dirY * 0.85;
+        for (const obj of currentStage.objects) {
+          if (a.x >= obj.x && a.x <= obj.x + obj.w && a.y >= obj.y && a.y <= obj.y + obj.h) {
+            if (obj.type === 'escalator') speedMult = Math.max(speedMult, 1.55);
+            else if (obj.type === 'elevator') speedMult = Math.min(speedMult, 0.55);
+            else if (obj.type === 'gate') dirY += (obj.y + obj.h / 2 - a.y) * 0.02;
           }
         }
 
-        let sepX = 0;
-        let sepY = 0;
-        let neighbors = 0;
+        const lookX = a.x + dirX * 22, lookY = a.y + dirY * 22;
+        for (const rect of solids) {
+          if (lookX > rect.x && lookX < rect.x + rect.w && lookY > rect.y && lookY < rect.y + rect.h) {
+            dirY += (a.y < rect.y + rect.h / 2 ? -1.4 : 1.4);
+            dirX *= 0.35;
+          }
+        }
+
+        for (const st of staffList) {
+          if (Math.hypot(a.x - st.x, a.y - st.y) < STAFF_EFFECT_RADIUS) {
+            speedMult = Math.max(speedMult, 1.4);
+            dirX += (a.isReverse ? -0.35 : 0.35);
+          }
+        }
+
+        let sepX = 0, sepY = 0, neighbors = 0;
         for (let j = 0; j < agents.length; j++) {
           if (i === j) continue;
-          const b = agents[j];
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          const dSq = dx * dx + dy * dy;
-          const minDist = AGENT_RADIUS * 2.35;
+          const b = agents[j], dx = a.x - b.x, dy = a.y - b.y, dSq = dx * dx + dy * dy, minDist = AGENT_RADIUS * 2.2;
           if (dSq > 0 && dSq < minDist * minDist) {
-            const d = Math.sqrt(dSq);
-            const push = (minDist - d) / minDist;
-            sepX += (dx / d) * push * 1.9;
-            sepY += (dy / d) * push * 1.9;
-            neighbors++;
+            const d = Math.sqrt(dSq), weight = (a.isReverse !== b.isReverse) ? 2.4 : 1.1;
+            const push = ((minDist - d) / minDist) * weight;
+            sepX += (dx / d) * push; sepY += (dy / d) * push; neighbors++;
           }
         }
 
-        const speed = a.baseSpeed * speedMult;
-        const desiredVx = (dirX + sepX) * speed;
-        const desiredVy = (dirY + sepY) * speed;
+        const norm = Math.hypot(dirX, dirY) || 1, speed = a.baseSpeed * speedMult;
+        a.vx += ((dirX / norm + sepX * 0.65) * speed - a.vx) * Math.min(1, dt * 9);
+        a.vy += ((dirY / norm + sepY * 0.65) * speed - a.vy) * Math.min(1, dt * 9);
 
-        a.vx += (desiredVx - a.vx) * Math.min(1, dt * 8);
-        a.vy += (desiredVy - a.vy) * Math.min(1, dt * 8);
+        const prevX = a.x, prevY = a.y;
+        a.x += a.vx * dt; a.y += a.vy * dt;
+        a.y = Math.max(AGENT_RADIUS, Math.min(canvas.height - AGENT_RADIUS, a.y));
+        for (const rect of solids) resolveRectCollision(a, rect);
 
-        const prevX = a.x;
-        const prevY = a.y;
-
-        a.x += a.vx * dt;
-        a.y += a.vy * dt;
-
-        if (a.y < AGENT_RADIUS) a.y = AGENT_RADIUS;
-        if (a.y > canvas.height - AGENT_RADIUS) a.y = canvas.height - AGENT_RADIUS;
-
-        for (const rect of obstacles) {
-          resolveRectCollision(a, rect);
-        }
-
-        const movedSpeed = Math.hypot(a.x - prevX, a.y - prevY) / (dt || 0.016);
-        a.congested = movedSpeed < 22 || neighbors >= 4;
+        a.congested = (Math.hypot(a.x - prevX, a.y - prevY) / (dt || 0.016)) < 18 || neighbors >= 5;
         if (a.congested) curCongested++;
-
-        if (gDist < 22 || (!a.isReverse && a.x > 775) || (a.isReverse && a.x < 20)) {
-          agents.splice(i, 1);
-          processedCount++;
-        }
+        if ((!a.isReverse && a.x > 786) || (a.isReverse && a.x < 14)) { agents.splice(i, 1); processedCount++; }
       }
-
       congestedCount = curCongested;
       updateHUD();
     }
+const OBJ_STYLE = {
+      wall:       { fill: '#2a3342', stroke: '#4c5c75', text: '' },
+      gate:       { fill: '#26415e', stroke: '#4dabf7', text: '改札' },
+      stairs:     { fill: '#273244', stroke: '#748ffc', text: '階段' },
+      escalator:  { fill: '#183d3b', stroke: '#38d9a9', text: 'ES' },
+      elevator:   { fill: '#2d2347', stroke: '#b197fc', text: 'EV' },
+    };
 
     function draw() {
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
       ctx.fillStyle = '#141923';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      for (const z of currentStage.zones) {
-        ctx.fillStyle = z.color;
-        ctx.fillRect(z.x, z.y, z.w, z.h);
-        ctx.fillStyle = 'rgba(154,167,184,0.45)';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.fillText(z.label, z.x + 14, z.y + 22);
+      if (editorMode) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
+        for (let x = 0; x <= 800; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke(); }
+        for (let y = 0; y <= 500; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke(); }
       }
 
-      ctx.save();
-      ctx.strokeStyle = 'rgba(77,171,247,0.12)';
-      ctx.setLineDash([6, 8]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 250);
-      ctx.lineTo(800, 250);
-      ctx.stroke();
-      ctx.restore();
+      for (const obj of currentStage.objects) {
+        const st = OBJ_STYLE[obj.type] || OBJ_STYLE.wall;
+        ctx.fillStyle = st.fill;
+        ctx.strokeStyle = (obj.id === selectedObjId && editorMode) ? '#fcc419' : st.stroke;
+        ctx.lineWidth = (obj.id === selectedObjId && editorMode) ? 2.5 : 1.5;
+        ctx.fillRect(obj.x, obj.y, obj.w, obj.h); ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
 
-      for (const st of currentStage.stairs) {
-        ctx.fillStyle = '#1f2938';
-        ctx.strokeStyle = '#3b4c66';
-        ctx.lineWidth = 2;
-        ctx.fillRect(st.x, st.y, st.w, st.h);
-        ctx.strokeRect(st.x, st.y, st.w, st.h);
-
-        ctx.strokeStyle = 'rgba(154,167,184,0.22)';
-        ctx.lineWidth = 1;
-        for (let sy = st.y + 16; sy < st.y + st.h; sy += 14) {
-          ctx.beginPath();
-          ctx.moveTo(st.x + 6, sy);
-          ctx.lineTo(st.x + st.w - 6, sy);
-          ctx.stroke();
+        if (obj.type === 'stairs' || obj.type === 'escalator') {
+          ctx.strokeStyle = 'rgba(238,242,247,0.22)'; ctx.lineWidth = 1;
+          for (let sy = obj.y + 10; sy < obj.y + obj.h - 4; sy += 10) {
+            ctx.beginPath(); ctx.moveTo(obj.x + 5, sy); ctx.lineTo(obj.x + obj.w - 5, sy); ctx.stroke();
+          }
         }
-        ctx.fillStyle = '#cfe2ff';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(st.label, st.x + st.w / 2, st.y + st.h / 2 + 4);
-        ctx.textAlign = 'left';
-      }
-
-      for (const w of currentStage.walls) {
-        if (w.type === 'gate') {
-          ctx.fillStyle = '#2d3b52';
-          ctx.strokeStyle = '#4dabf7';
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(w.x, w.y, w.w, w.h);
-          ctx.strokeRect(w.x, w.y, w.w, w.h);
-        } else {
-          ctx.fillStyle = '#2a3342';
-          ctx.strokeStyle = '#414f66';
-          ctx.lineWidth = 1;
-          ctx.fillRect(w.x, w.y, w.w, w.h);
-          ctx.strokeRect(w.x, w.y, w.w, w.h);
+        const label = obj.label || st.text;
+        if (label) {
+          ctx.fillStyle = '#eef2f7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+          const dirMark = obj.dir === 1 ? ' →' : obj.dir === -1 ? ' ←' : '';
+          ctx.fillText(label + dirMark, obj.x + obj.w / 2, obj.y + obj.h / 2 + 4); ctx.textAlign = 'left';
         }
       }
 
-      for (const b of barrierList) {
-        ctx.fillStyle = 'rgba(116,192,252,0.85)';
-        ctx.strokeStyle = '#e7f5ff';
-        ctx.lineWidth = 1;
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-      }
-
+      for (const b of barrierList) { ctx.fillStyle = 'rgba(116,192,252,0.85)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
       for (const s of staffList) {
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, STAFF_EFFECT_RADIUS, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(81,207,102,0.10)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(81,207,102,0.35)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, STAFF_RADIUS, 0, Math.PI * 2);
-        ctx.fillStyle = '#51cf66';
-        ctx.fill();
-        ctx.strokeStyle = '#0b111a';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, s.y, STAFF_EFFECT_RADIUS, 0, Math.PI * 2); ctx.fillStyle = 'rgba(81,207,102,0.10)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(s.x, s.y, STAFF_RADIUS, 0, Math.PI * 2); ctx.fillStyle = '#51cf66'; ctx.fill();
       }
-
       for (const a of agents) {
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, AGENT_RADIUS, 0, Math.PI * 2);
-        if (a.congested) {
-          ctx.fillStyle = '#ff6b6b';
-        } else if (a.isReverse) {
-          ctx.fillStyle = '#fcc419';
-        } else {
-          ctx.fillStyle = '#4dabf7';
-        }
-        ctx.fill();
-      }
-
-      if (!running && elapsedTime === 0) {
-        ctx.fillStyle = 'rgba(17,20,26,0.5)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#eef2f7';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('「開始」を押してシミュレーションスタート', canvas.width / 2, canvas.height / 2 - 6);
-        ctx.fillStyle = '#9aa7b8';
-        ctx.font = '13px sans-serif';
-        ctx.fillText('画面タップでスタッフや仕切りを事前配置できます', canvas.width / 2, canvas.height / 2 + 20);
-        ctx.textAlign = 'left';
+        ctx.beginPath(); ctx.arc(a.x, a.y, AGENT_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = a.congested ? '#ff6b6b' : (a.isReverse ? '#fcc419' : '#4dabf7'); ctx.fill();
       }
     }
 
     let lastTimestamp = performance.now();
     function loop(now) {
-      const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
-      lastTimestamp = now;
-
-      if (running) {
-        stepSimulation(dt);
-      }
-      draw();
-      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTimestamp) / 1000); lastTimestamp = now;
+      if (running && !editorMode) stepSimulation(dt);
+      draw(); requestAnimationFrame(loop);
     }
 
     function getCanvasCoords(e) {
       const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      return {
-        x: (e.clientX - rect.left) * scaleX,
-        y: (e.clientY - rect.top) * scaleY
-      };
+      return { x: (e.clientX - rect.left) * (canvas.width / rect.width), y: (e.clientY - rect.top) * (canvas.height / rect.height) };
     }
+    function snap5(v) { return Math.round(v / 5) * 5; }
 
-    if (canvas) {
-      canvas.addEventListener('pointerdown', (e) => {
-        const { x, y } = getCanvasCoords(e);
-
-        if (currentTool === 'staff') {
-          if (staffList.length >= currentStage.staffLimit) return;
-          staffList.push({ x, y, r: STAFF_RADIUS });
-          updateToolCounts();
-        } else if (currentTool === 'barrier') {
-          if (barrierList.length >= currentStage.barrierLimit) return;
-          barrierList.push({
-            x: x - BARRIER_SIZE.w / 2,
-            y: y - BARRIER_SIZE.h / 2,
-            w: BARRIER_SIZE.w,
-            h: BARRIER_SIZE.h
-          });
-          updateToolCounts();
-        } else if (currentTool === 'remove') {
-          const sIdx = staffList.findIndex(s => Math.hypot(s.x - x, s.y - y) <= STAFF_RADIUS + 14);
-          if (sIdx !== -1) {
-            staffList.splice(sIdx, 1);
-            updateToolCounts();
-            return;
-          }
-          const bIdx = barrierList.findIndex(b =>
-            x >= b.x - 10 && x <= b.x + b.w + 10 &&
-            y >= b.y - 10 && y <= b.y + b.h + 10
-          );
-          if (bIdx !== -1) {
-            barrierList.splice(bIdx, 1);
-            updateToolCounts();
-          }
+    canvas.addEventListener('pointerdown', (e) => {
+      const { x, y } = getCanvasCoords(e);
+      if (editorMode) {
+        const hit = [...currentStage.objects].reverse().find(o => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
+        if (editorTool === 'erase') {
+          if (hit) { currentStage.objects = currentStage.objects.filter(o => o.id !== hit.id); if (selectedObjId === hit.id) selectedObjId = null; buildFlowFields(); }
+          return;
         }
-        draw();
-      });
-    }
+        if (editorTool === 'select' && hit) {
+          selectedObjId = hit.id; syncInspector();
+          dragState = { mode: 'move', objId: hit.id, startX: x, startY: y, origX: hit.x, origY: hit.y }; return;
+        }
+        if (editorTool !== 'select') {
+          const newObj = {
+            id: 'obj_' + Date.now() + '_' + Math.floor(Math.random() * 1000), type: editorTool,
+            x: snap5(x), y: snap5(y),
+            w: editorTool === 'elevator' ? 56 : (editorTool === 'wall' ? 24 : 90),
+            h: editorTool === 'elevator' ? 56 : (editorTool === 'wall' ? 80 : 50),
+            dir: editorTool === 'escalator' ? 1 : 0, label: OBJ_STYLE[editorTool]?.text || ''
+          };
+          currentStage.objects.push(newObj); selectedObjId = newObj.id; syncInspector();
+          dragState = { mode: 'move', objId: newObj.id, startX: x, startY: y, origX: newObj.x, origY: newObj.y };
+          buildFlowFields(); return;
+        }
+        selectedObjId = null; return;
+      }
 
-    toolButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        toolButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentTool = btn.dataset.tool;
-
-        if (currentTool === 'staff') toolHint.textContent = 'クリック/タップで案内スタッフを配置';
-        else if (currentTool === 'barrier') toolHint.textContent = 'クリック/タップで仕切りを配置';
-        else toolHint.textContent = '配置済みのスタッフや仕切りをタップして撤去';
-      });
+      if (currentTool === 'staff' && staffList.length < currentStage.staffLimit) staffList.push({ x, y, r: STAFF_RADIUS });
+      else if (currentTool === 'barrier' && barrierList.length < currentStage.barrierLimit) barrierList.push({ x: x - BARRIER_SIZE.w / 2, y: y - BARRIER_SIZE.h / 2, w: BARRIER_SIZE.w, h: BARRIER_SIZE.h });
+      else if (currentTool === 'remove') {
+        const sIdx = staffList.findIndex(s => Math.hypot(s.x - x, s.y - y) <= STAFF_RADIUS + 14);
+        if (sIdx !== -1) staffList.splice(sIdx, 1);
+        else {
+          const bIdx = barrierList.findIndex(b => x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10);
+          if (bIdx !== -1) barrierList.splice(bIdx, 1);
+        }
+      }
+      updateToolCounts(); draw();
     });
 
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragState || !editorMode) return;
+      const { x, y } = getCanvasCoords(e);
+      const obj = currentStage.objects.find(o => o.id === dragState.objId);
+      if (!obj) return;
+      obj.x = snap5(dragState.origX + (x - dragState.startX));
+      obj.y = snap5(dragState.origY + (y - dragState.startY));
+      syncInspector();
+    });
+
+    window.addEventListener('pointerup', () => { if (dragState) { dragState = null; buildFlowFields(); } });
+
+    btnEditor.addEventListener('click', () => {
+      editorMode = !editorMode; btnEditor.classList.toggle('active', editorMode); editorPanel.classList.toggle('open', editorMode);
+      if (editorMode) { running = false; btnToggle.textContent = '開始'; toolHint.textContent = 'マップ編集ON：ドラッグで移動、数値で微調整、保存で反映'; }
+      else { buildFlowFields(); toolHint.textContent = '画面をクリック/タップして配置'; }
+    });
+
+    edButtons.forEach(btn => btn.addEventListener('click', () => { edButtons.forEach(b => b.classList.remove('active')); btn.classList.add('active'); editorTool = btn.dataset.ed; }));
+
+    document.getElementById('btnApplyProp').addEventListener('click', () => {
+      const obj = currentStage.objects.find(o => o.id === selectedObjId); if (!obj) return;
+      obj.x = Number(propX.value) || 0; obj.y = Number(propY.value) || 0;
+      obj.w = Math.max(12, Number(propW.value) || 24); obj.h = Math.max(12, Number(propH.value) || 24);
+      obj.dir = Number(propDir.value) || 0; buildFlowFields();
+    });
+
+    document.getElementById('btnSaveLocal').addEventListener('click', () => {
+      localStorage.setItem(STORAGE_PREFIX + currentStage.id, JSON.stringify(currentStage.objects));
+      toolHint.textContent = `${currentStage.id} のマップを保存しました`;
+    });
+
+    document.getElementById('btnLoadDefault').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_PREFIX + currentStage.id);
+      currentStage.objects = cloneObjects(BASE_STAGES[currentStage.id].objects);
+      selectedObjId = null; resetGame();
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => { jsonArea.value = JSON.stringify(currentStage.objects, null, 2); });
+    document.getElementById('btnImportJson').addEventListener('click', () => {
+      try { const parsed = JSON.parse(jsonArea.value); if (!Array.isArray(parsed)) return; currentStage.objects = cloneObjects(parsed); selectedObjId = null; buildFlowFields(); } catch (_) {}
+    });
+
+    toolButtons.forEach(btn => btn.addEventListener('click', () => { toolButtons.forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentTool = btn.dataset.tool; }));
+
     btnToggle.addEventListener('click', () => {
-      running = !running;
-      btnToggle.textContent = running ? '一時停止' : '再開';
-      btnToggle.classList.toggle('primary', !running);
+      if (editorMode) return;
+      running = !running; btnToggle.textContent = running ? '一時停止' : '再開'; btnToggle.classList.toggle('primary', !running);
     });
 
     btnReset.addEventListener('click', resetGame);
-
     resetGame();
     requestAnimationFrame(loop);
   </script>
