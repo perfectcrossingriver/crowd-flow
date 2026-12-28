@@ -3,147 +3,159 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CROWD FLOW | 群衆整理シミュレーター</title>
+  <title>CROWD FLOW</title>
   <style>
     :root {
-      --bg: #11141a; --panel: #181e28; --card: #202836;
-      --text: #eef2f7; --sub: #9aa7b8; --accent: #4dabf7; --border: #2c3749;
+      --bg: #11141a;
+      --panel: #181e28;
+      --panel-hover: #1f2735;
+      --border: #2b3546;
+      --text: #eef2f7;
+      --muted: #9aa7b8;
+      --accent-event: #ff6b6b;
+      --accent-station: #4dabf7;
+      --accent-city: #51cf66;
     }
+
     * { box-sizing: border-box; }
+
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-      padding: 18px;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(77, 171, 247, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(255, 107, 107, 0.10), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 32px 20px;
     }
-    header { max-width: 1040px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    h1 { margin: 0; font-size: 1.35rem; }
-    .sub { color: var(--sub); font-size: 0.85rem; }
-    .modes { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
-    .mode-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .mode-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .stage-list { display: flex; flex-direction: column; gap: 8px; }
-    .stage-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .stage-meta { font-size: 0.76rem; color: var(--sub); }
-    .stage-actions { display: flex; gap: 6px; }
-    a.go, button {
-      text-decoration: none; font-size: 0.8rem; font-weight: 600; border-radius: 6px;
-      padding: 6px 10px; border: 1px solid var(--border); cursor: pointer;
+
+    .wrap {
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
     }
-    a.go { background: var(--accent); color: #0b111a; border-color: var(--accent); }
-    button { background: var(--panel); color: var(--text); }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; padding: 16px; }
-    .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    textarea { width: 100%; min-height: 120px; background: #0f141c; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 6vw, 46px);
+      letter-spacing: 0.08em;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .mode-buttons {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .mode-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 24px 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      color: var(--text);
+      text-decoration: none;
+      overflow: hidden;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mode-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: var(--accent, var(--accent-station));
+    }
+
+    [data-mode="event"] { --accent: var(--accent-event); }
+    [data-mode="station"] { --accent: var(--accent-station); }
+    [data-mode="city"] { --accent: var(--accent-city); }
+
+    .mode-btn:hover {
+      transform: translateY(-2px);
+      background: var(--panel-hover);
+      border-color: var(--accent);
+    }
+
+    .mode-name {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .mode-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .notice {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .notice.missing { color: #ffa94d; }
   </style>
 </head>
 <body>
-  <header>
-    <div>
+  <div class="wrap">
+    <header>
       <h1>CROWD FLOW</h1>
-      <div class="sub">ステージ追加に自動追従するモード／ステージセレクト</div>
-    </div>
-  </header>
-  <main class="modes" id="modesRoot"></main>
+      <p class="subtitle">モードを選択してください</p>
+    </header>
 
-  <div class="modal-backdrop" id="memoModal">
-    <div class="modal">
-      <strong id="memoTitle">メモ</strong>
-      <textarea id="memoText" placeholder="攻略・配置メモを記入"></textarea>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button id="memoClose">閉じる</button>
-        <button class="go" id="memoSave" style="color:#0b111a;">保存</button>
-      </div>
-    </div>
+    <nav class="mode-buttons" aria-label="モード選択">
+      <a class="mode-btn" data-mode="event" href="./modes/event.html">
+        <span class="mode-name">イベントモード</span>
+        <span class="mode-sub">event crowd</span>
+      </a>
+      <a class="mode-btn" data-mode="station" href="./modes/station.html">
+        <span class="mode-name">ステーションモード</span>
+        <span class="mode-sub">station crowd</span>
+      </a>
+      <a class="mode-btn" data-mode="city" href="./modes/city.html">
+        <span class="mode-name">シティモード</span>
+        <span class="mode-sub">city crowd</span>
+      </a>
+    </nav>
+
+    <p class="notice" id="notice"></p>
   </div>
 
   <script>
-    const CATALOG = [
-      {
-        id: 'event', title: 'event crowd', path: './modes/event.html',
-        stages: [
-          { id: 'arena-rush', label: 'アリーナ入場ラッシュ' },
-          { id: 'gate-split', label: 'ゲート分散整理' },
-          { id: 'encore-exit', label: '終演一斉退場' }
-        ]
-      },
-      {
-        id: 'station', title: 'station crowd', path: './modes/station.html',
-        stages: [
-          { id: 'morning-gate', label: '朝の改札ラッシュ' },
-          { id: 'stair-cross', label: '乗換コンコース交差' },
-          { id: 'last-train', label: '終電・逆流混在' },
-          { id: 'kasai-custom', label: '葛西駅モチーフ（検証用）' }
-        ]
-      },
-      {
-        id: 'city', title: 'city crowd', path: './modes/city.html',
-        stages: [
-          { id: 'crosswalk-peak', label: 'スクランブル交差点' },
-          { id: 'shopping-arc', label: '商店街・歩道整理' },
-          { id: 'festival-lane', label: 'イベント沿道規制' }
-        ]
-      }
-    ];
-
-    const MEMO_KEY = 'crowd_flow_stage_memos_v1';
-    let memos = JSON.parse(localStorage.getItem(MEMO_KEY) || '{}');
-    let activeKey = null;
-
-    function detectStatus(modeId, stageId) {
-      if (modeId === 'station') {
-        const hasV2 = Boolean(localStorage.getItem(`crowd_flow_station_v2_${stageId}`));
-        return hasV2 ? 'カスタム保存済' : (stageId === 'kasai-custom' ? '検証プリセット' : '標準');
-      }
-      return '準備中';
+    if (location.protocol !== "file:") {
+      const links = document.querySelectorAll(".mode-btn");
+      links.forEach(async (a) => {
+        try {
+          const res = await fetch(a.getAttribute("href"), { method: "HEAD" });
+          if (!res.ok) {
+            a.style.opacity = "0.65";
+            const notice = document.getElementById("notice");
+            notice.classList.add("missing");
+            notice.textContent = "未配置のモードHTMLがあります（準備中のモードは開けません）。";
+          }
+        } catch {
+          // ネットワーク環境や制限時は無言で遷移を許可
+        }
+      });
     }
-
-    function render() {
-      const root = document.getElementById('modesRoot');
-      root.innerHTML = CATALOG.map(mode => `
-        <section class="mode-card">
-          <div class="mode-head">
-            <strong>${mode.title}</strong>
-            <span class="sub">${mode.stages.length} ステージ</span>
-          </div>
-          <div class="stage-list">
-            ${mode.stages.map(st => {
-              const key = `${mode.id}:${st.id}`;
-              const memoBadge = memos[key] ? '・メモあり' : '';
-              return `
-                <div class="stage-item">
-                  <div>
-                    <div><strong>${st.id}</strong> — ${st.label}</div>
-                    <div class="stage-meta">${detectStatus(mode.id, st.id)}${memoBadge}</div>
-                  </div>
-                  <div class="stage-actions">
-                    <button onclick="openMemo('${key}', '${mode.title} / ${st.id}')">メモ</button>
-                    <a class="go" href="${mode.path}?stage=${encodeURIComponent(st.id)}">開く</a>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </section>
-      `).join('');
-    }
-
-    window.openMemo = (key, title) => {
-      activeKey = key;
-      document.getElementById('memoTitle').textContent = title;
-      document.getElementById('memoText').value = memos[key] || '';
-      document.getElementById('memoModal').classList.add('open');
-    };
-    document.getElementById('memoClose').addEventListener('click', () => document.getElementById('memoModal').classList.remove('open'));
-    document.getElementById('memoSave').addEventListener('click', () => {
-      if (!activeKey) return;
-      memos[activeKey] = document.getElementById('memoText').value;
-      localStorage.setItem(MEMO_KEY, JSON.stringify(memos));
-      document.getElementById('memoModal').classList.remove('open');
-      render();
-    });
-
-    render();
   </script>
 </body>
 </html>
