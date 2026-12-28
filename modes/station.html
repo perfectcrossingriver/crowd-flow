@@ -36,7 +36,6 @@ display: flex;
 flex-direction: column;
 }
 
-/* ヘッダー */
 header {
 background: var(--bg-panel);
 border-bottom: 1px solid var(--border);
@@ -119,7 +118,6 @@ border-color: var(--accent);
 color: var(--accent);
 }
 
-/* HUD */
 .hud {
 display: grid;
 grid-template-columns: repeat(3, 1fr);
@@ -149,7 +147,6 @@ font-variant-numeric: tabular-nums;
 .hud-value.congestion-warn { color: var(--warn); }
 .hud-value.congestion-danger { color: var(--danger); }
 
-/* メイン領域 */
 main {
 flex: 1;
 display: flex;
@@ -286,19 +283,15 @@ display: inline-block;
 </main>
 
 <script>
-// =========================================
-// 1. ステージ定義（URLの ?stage= に対応）
-// =========================================
 const STAGES = {
-'morning-gate': {
+morning-gate': {
 id: 'morning-gate',
 name: 'STAGE 1: morning-gate（朝の改札ラッシュ）',
-spawnRate: 2.3,       // 1秒あたりの流入人数
-reverseRatio: 0.12,   // 逆流（出場客）の割合
+spawnRate: 2.3,
+reverseRatio: 0.12,
 staffLimit: 6,
 barrierLimit: 16,
 walls: [
-// 改札機ブロック（中央に狭い通路を作る）
 { x: 380, y: 0,   w: 28, h: 70,  type: 'wall' },
 { x: 380, y: 120, w: 28, h: 55,  type: 'gate' },
 { x: 380, y: 220, w: 28, h: 55,  type: 'gate' },
@@ -330,7 +323,7 @@ zones: [
 { x: 408, y: 0, w: 392, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
 ]
 },
-'stair-cross': {
+stair-cross': {
 id: 'stair-cross',
 name: 'STAGE 2: stair-cross（階段・コンコース交差）',
 spawnRate: 2.8,
@@ -338,10 +331,8 @@ reverseRatio: 0.35,
 staffLimit: 7,
 barrierLimit: 20,
 walls: [
-// 中央の柱・階段側壁
 { x: 260, y: 190, w: 40, h: 120, type: 'wall' },
 { x: 500, y: 190, w: 40, h: 120, type: 'wall' },
-// 改札機（上部・下部に分散）
 { x: 170, y: 0,   w: 24, h: 65,  type: 'gate' },
 { x: 170, y: 435, w: 24, h: 65,  type: 'gate' },
 ],
@@ -370,7 +361,7 @@ zones: [
 { x: 0,   y: 0, w: 800, h: 500, label: '乗換コンコース（交差エリア）', color: 'rgba(77,171,247,0.02)' },
 ]
 },
-'last-train': {
+last-train': {
 id: 'last-train',
 name: 'STAGE 3: last-train（終電ダッシュ・逆流混在）',
 spawnRate: 3.4,
@@ -378,11 +369,9 @@ reverseRatio: 0.45,
 staffLimit: 8,
 barrierLimit: 24,
 walls: [
-// 狭められた終電時の改札（一部閉鎖）
 { x: 340, y: 0,   w: 32, h: 150, type: 'wall' },
 { x: 340, y: 215, w: 32, h: 70,  type: 'gate' },
 { x: 340, y: 350, w: 32, h: 150, type: 'wall' },
-// ホーム側の仕切り壁
 { x: 560, y: 170, w: 28, h: 160, type: 'wall' },
 ],
 stairs: [
@@ -411,16 +400,12 @@ zones: [
 }
 };
 
-// URLパラメータ ?stage= の読み取り（未指定時は morning-gate）
 const params = new URLSearchParams(window.location.search);
 const stageParam = params.get('stage');
 const currentStage = STAGES[stageParam] ? STAGES[stageParam] : STAGES['morning-gate'];
 
-// =========================================
-// 2. DOM要素・状態変数
-// =========================================
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas ? canvas.getContext('2d') : null;
 const stageNameEl = document.getElementById('stageName');
 const btnToggle = document.getElementById('btnToggle');
 const btnReset = document.getElementById('btnReset');
@@ -439,20 +424,17 @@ let elapsedTime = 0;
 let spawnAcc = 0;
 let processedCount = 0;
 let congestedCount = 0;
-let currentTool = 'staff'; // 'staff' | 'barrier' | 'remove'
+let currentTool = 'staff';
 
 let agents = [];
-let staffList = [];    // { x, y, r }
-let barrierList = [];  // { x, y, w, h }
+let staffList = [];
+let barrierList = [];
 
 const AGENT_RADIUS = 5.5;
 const STAFF_RADIUS = 11;
 const STAFF_EFFECT_RADIUS = 72;
 const BARRIER_SIZE = { w: 18, h: 36 };
 
-// =========================================
-// 3. 初期化・リセット
-// =========================================
 function resetGame() {
 running = false;
 btnToggle.textContent = '開始';
@@ -490,9 +472,6 @@ hudProcessed.textContent = processedCount;
 hudTime.textContent = formatTime(elapsedTime);
 }
 
-// =========================================
-// 4. 歩行者の生成・物理更新
-// =========================================
 function spawnAgent() {
 const isReverse = Math.random() < currentStage.reverseRatio;
 const list = isReverse ? currentStage.reverseSpawns : currentStage.spawns;
@@ -541,14 +520,12 @@ let curCongested = 0;
 for (let i = agents.length - 1; i >= 0; i--) {
 const a = agents[i];
 
-// 目的地方向
 const gx = a.goalX - a.x;
 const gy = a.goalY - a.y;
 const gDist = Math.hypot(gx, gy) || 1;
 let dirX = gx / gDist;
 let dirY = gy / gDist;
 
-// 案内スタッフの誘導効果（速度アップ＆中央へ軽く寄せて詰まり緩和）
 let speedMult = 1.0;
 for (const st of staffList) {
 const sx = a.x - st.x;
@@ -556,13 +533,11 @@ const sy = a.y - st.y;
 const sDist = Math.hypot(sx, sy);
 if (sDist < STAFF_EFFECT_RADIUS) {
 speedMult = 1.45;
-// スタッフの近くから目的地方向への整流
 dirX = dirX * 1.15;
 dirY = dirY * 0.85;
 }
 }
 
-// 他エージェントとの反発（すれ違い・滞留の表現）
 let sepX = 0;
 let sepY = 0;
 let neighbors = 0;
@@ -595,21 +570,17 @@ const prevY = a.y;
 a.x += a.vx * dt;
 a.y += a.vy * dt;
 
-// 画面上下の境界
 if (a.y < AGENT_RADIUS) a.y = AGENT_RADIUS;
 if (a.y > canvas.height - AGENT_RADIUS) a.y = canvas.height - AGENT_RADIUS;
 
-// 壁・改札・仕切りとの衝突
 for (const rect of obstacles) {
 resolveRectCollision(a, rect);
 }
 
-// 実際の移動速度が遅いか、周囲が密集していれば「滞留中」
 const movedSpeed = Math.hypot(a.x - prevX, a.y - prevY) / (dt || 0.016);
 a.congested = movedSpeed < 22 || neighbors >= 4;
 if (a.congested) curCongested++;
 
-// ゴール到達判定
 if (gDist < 22 || (!a.isReverse && a.x > 775) || (a.isReverse && a.x < 20)) {
 agents.splice(i, 1);
 processedCount++;
@@ -620,17 +591,13 @@ congestedCount = curCongested;
 updateHUD();
 }
 
-// =========================================
-// 5. 描画処理
-// =========================================
 function draw() {
+if (!ctx || !canvas) return;
 ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-// 背景
 ctx.fillStyle = '#141923';
 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-// エリアゾーン
 for (const z of currentStage.zones) {
 ctx.fillStyle = z.color;
 ctx.fillRect(z.x, z.y, z.w, z.h);
@@ -639,7 +606,6 @@ ctx.font = 'bold 12px sans-serif';
 ctx.fillText(z.label, z.x + 14, z.y + 22);
 }
 
-// 誘導ガイドライン（薄い点線）
 ctx.save();
 ctx.strokeStyle = 'rgba(77,171,247,0.12)';
 ctx.setLineDash([6, 8]);
@@ -650,7 +616,6 @@ ctx.lineTo(800, 250);
 ctx.stroke();
 ctx.restore();
 
-// 階段エリア
 for (const st of currentStage.stairs) {
 ctx.fillStyle = '#1f2938';
 ctx.strokeStyle = '#3b4c66';
@@ -658,7 +623,6 @@ ctx.lineWidth = 2;
 ctx.fillRect(st.x, st.y, st.w, st.h);
 ctx.strokeRect(st.x, st.y, st.w, st.h);
 
-// 階段の横縞
 ctx.strokeStyle = 'rgba(154,167,184,0.22)';
 ctx.lineWidth = 1;
 for (let sy = st.y + 16; sy < st.y + st.h; sy += 14) {
@@ -674,7 +638,6 @@ ctx.fillText(st.label, st.x + st.w / 2, st.y + st.h / 2 + 4);
 ctx.textAlign = 'left';
 }
 
-// 壁・改札機
 for (const w of currentStage.walls) {
 if (w.type === 'gate') {
 ctx.fillStyle = '#2d3b52';
@@ -691,7 +654,6 @@ ctx.strokeRect(w.x, w.y, w.w, w.h);
 }
 }
 
-// 配置済み仕切り・レーン
 for (const b of barrierList) {
 ctx.fillStyle = 'rgba(116,192,252,0.85)';
 ctx.strokeStyle = '#e7f5ff';
@@ -700,7 +662,6 @@ ctx.fillRect(b.x, b.y, b.w, b.h);
 ctx.strokeRect(b.x, b.y, b.w, b.h);
 }
 
-// 案内スタッフの効果範囲と本体
 for (const s of staffList) {
 ctx.beginPath();
 ctx.arc(s.x, s.y, STAFF_EFFECT_RADIUS, 0, Math.PI * 2);
@@ -719,7 +680,6 @@ ctx.lineWidth = 2;
 ctx.stroke();
 }
 
-// 歩行者エージェント
 for (const a of agents) {
 ctx.beginPath();
 ctx.arc(a.x, a.y, AGENT_RADIUS, 0, Math.PI * 2);
@@ -733,7 +693,6 @@ ctx.fillStyle = '#4dabf7';
 ctx.fill();
 }
 
-// 停止中オーバーレイ表示
 if (!running && elapsedTime === 0) {
 ctx.fillStyle = 'rgba(17,20,26,0.5)';
 ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -748,9 +707,6 @@ ctx.textAlign = 'left';
 }
 }
 
-// =========================================
-// 6. メインループ
-// =========================================
 let lastTimestamp = performance.now();
 function loop(now) {
 const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
@@ -763,9 +719,6 @@ draw();
 requestAnimationFrame(loop);
 }
 
-// =========================================
-// 7. 入力イベント（クリック/タップで配置・撤去）
-// =========================================
 function getCanvasCoords(e) {
 const rect = canvas.getBoundingClientRect();
 const scaleX = canvas.width / rect.width;
@@ -776,6 +729,7 @@ y: (e.clientY - rect.top) * scaleY
 };
 }
 
+if (canvas) {
 canvas.addEventListener('pointerdown', (e) => {
 const { x, y } = getCanvasCoords(e);
 
@@ -793,14 +747,12 @@ h: BARRIER_SIZE.h
 });
 updateToolCounts();
 } else if (currentTool === 'remove') {
-// スタッフ削除判定
 const sIdx = staffList.findIndex(s => Math.hypot(s.x - x, s.y - y) <= STAFF_RADIUS + 14);
 if (sIdx !== -1) {
 staffList.splice(sIdx, 1);
 updateToolCounts();
 return;
 }
-// 仕切り削除判定
 const bIdx = barrierList.findIndex(b =>
 x >= b.x - 10 && x <= b.x + b.w + 10 &&
 y >= b.y - 10 && y <= b.y + b.h + 10
@@ -812,8 +764,8 @@ updateToolCounts();
 }
 draw();
 });
+}
 
-// ツール切り替え
 toolButtons.forEach(btn => {
 btn.addEventListener('click', () => {
 toolButtons.forEach(b => b.classList.remove('active'));
@@ -826,17 +778,14 @@ else toolHint.textContent = '配置済みのスタッフや仕切りをタップ
 });
 });
 
-// 開始 / 一時停止
 btnToggle.addEventListener('click', () => {
 running = !running;
 btnToggle.textContent = running ? '一時停止' : '再開';
 btnToggle.classList.toggle('primary', !running);
 });
 
-// リセット
 btnReset.addEventListener('click', resetGame);
 
-// 初期起動
 resetGame();
 requestAnimationFrame(loop);
 </script>
