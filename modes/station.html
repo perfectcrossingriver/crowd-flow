@@ -398,8 +398,7 @@
         ]
       }
     };
-
-    const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(window.location.search);
     const stageParam = params.get('stage');
     const currentStage = STAGES[stageParam] ? STAGES[stageParam] : STAGES['morning-gate'];
 
@@ -679,4 +678,114 @@
         ctx.stroke();
       }
 
-      for (const
+      for (const a of agents) {
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, AGENT_RADIUS, 0, Math.PI * 2);
+        if (a.congested) {
+          ctx.fillStyle = '#ff6b6b';
+        } else if (a.isReverse) {
+          ctx.fillStyle = '#fcc419';
+        } else {
+          ctx.fillStyle = '#4dabf7';
+        }
+        ctx.fill();
+      }
+
+      if (!running && elapsedTime === 0) {
+        ctx.fillStyle = 'rgba(17,20,26,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#eef2f7';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('「開始」を押してシミュレーションスタート', canvas.width / 2, canvas.height / 2 - 6);
+        ctx.fillStyle = '#9aa7b8';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('画面タップでスタッフや仕切りを事前配置できます', canvas.width / 2, canvas.height / 2 + 20);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    let lastTimestamp = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      if (running) {
+        stepSimulation(dt);
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+      };
+    }
+
+    if (canvas) {
+      canvas.addEventListener('pointerdown', (e) => {
+        const { x, y } = getCanvasCoords(e);
+
+        if (currentTool === 'staff') {
+          if (staffList.length >= currentStage.staffLimit) return;
+          staffList.push({ x, y, r: STAFF_RADIUS });
+          updateToolCounts();
+        } else if (currentTool === 'barrier') {
+          if (barrierList.length >= currentStage.barrierLimit) return;
+          barrierList.push({
+            x: x - BARRIER_SIZE.w / 2,
+            y: y - BARRIER_SIZE.h / 2,
+            w: BARRIER_SIZE.w,
+            h: BARRIER_SIZE.h
+          });
+          updateToolCounts();
+        } else if (currentTool === 'remove') {
+          const sIdx = staffList.findIndex(s => Math.hypot(s.x - x, s.y - y) <= STAFF_RADIUS + 14);
+          if (sIdx !== -1) {
+            staffList.splice(sIdx, 1);
+            updateToolCounts();
+            return;
+          }
+          const bIdx = barrierList.findIndex(b =>
+            x >= b.x - 10 && x <= b.x + b.w + 10 &&
+            y >= b.y - 10 && y <= b.y + b.h + 10
+          );
+          if (bIdx !== -1) {
+            barrierList.splice(bIdx, 1);
+            updateToolCounts();
+          }
+        }
+        draw();
+      });
+    }
+
+    toolButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        toolButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+
+        if (currentTool === 'staff') toolHint.textContent = 'クリック/タップで案内スタッフを配置';
+        else if (currentTool === 'barrier') toolHint.textContent = 'クリック/タップで仕切りを配置';
+        else toolHint.textContent = '配置済みのスタッフや仕切りをタップして撤去';
+      });
+    });
+
+    btnToggle.addEventListener('click', () => {
+      running = !running;
+      btnToggle.textContent = running ? '一時停止' : '再開';
+      btnToggle.classList.toggle('primary', !running);
+    });
+
+    btnReset.addEventListener('click', resetGame);
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
