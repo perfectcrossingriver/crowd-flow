@@ -1,793 +1,682 @@
-
 <!DOCTYPE html>
-"<html lang=""ja"">"
+<html lang="ja">
 <head>
-"<meta charset=""UTF-8"" />"
-"<meta name=""viewport"" content=""width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"" />"
-<title>station crowd | CROWD FLOW</title>
-<style>
-:root {
---bg-dark: #11141a;
---bg-panel: #181e28;
---bg-card: #202836;
---text-main: #eef2f7;
---text-sub: #9aa7b8;
---accent: #4dabf7;
---accent-dim: rgba(77, 171, 247, 0.18);
---danger: #ff6b6b;
---warn: #fcc419;
---ok: #51cf66;
---border: #2c3749;
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>station crowd | CROWD FLOW</title>
+  <style>
+    :root {
+      --bg-dark: #11141a;
+      --bg-panel: #181e28;
+      --bg-card: #202836;
+      --text-main: #eef2f7;
+      --text-sub: #9aa7b8;
+      --accent: #4dabf7;
+      --accent-dim: rgba(77, 171, 247, 0.18);
+      --danger: #ff6b6b;
+      --warn: #fcc419;
+      --ok: #51cf66;
+      --border: #2c3749;
+    }
 
-* {
-box-sizing: border-box;
--webkit-tap-highlight-color: transparent;
-}
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-html, body {
-margin: 0;
-padding: 0;
-background: var(--bg-dark);
-color: var(--text-main);
-"font-family: -apple-system, BlinkMacSystemFont, ""Segoe UI"", ""Hiragino Sans"", ""Noto Sans JP"", sans-serif;"
-min-height: 100vh;
-display: flex;
-flex-direction: column;
-}
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
 
-header {
-background: var(--bg-panel);
-border-bottom: 1px solid var(--border);
-padding: 10px 14px;
-display: flex;
-flex-wrap: wrap;
-align-items: center;
-justify-content: space-between;
-gap: 10px;
-}
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
 
-.header-left {
-display: flex;
-align-items: center;
-gap: 12px;
-}
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-.back-link {
-color: var(--accent);
-text-decoration: none;
-font-size: 0.9rem;
-font-weight: 600;
-padding: 6px 10px;
-border: 1px solid var(--border);
-border-radius: 6px;
-background: var(--bg-card);
-transition: background 0.15s;
-}
-.back-link:hover {
-background: var(--accent-dim);
-}
+    .back-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-card);
+      transition: background 0.15s;
+    }
+    .back-link:hover {
+      background: var(--accent-dim);
+    }
 
-.title-wrap {
-display: flex;
-flex-direction: column;
-line-height: 1.2;
-}
-.title-wrap h1 {
-margin: 0;
-font-size: 1.1rem;
-letter-spacing: 0.04em;
-}
-.stage-badge {
-font-size: 0.75rem;
-color: var(--accent);
-margin-top: 2px;
-}
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: 0.04em;
+    }
+    .stage-badge {
+      font-size: 0.75rem;
+      color: var(--accent);
+      margin-top: 2px;
+    }
 
-.header-controls {
-display: flex;
-gap: 6px;
-}
+    .header-controls {
+      display: flex;
+      gap: 6px;
+    }
 
-button {
-font-family: inherit;
-font-size: 0.85rem;
-font-weight: 600;
-color: var(--text-main);
-background: var(--bg-card);
-border: 1px solid var(--border);
-border-radius: 6px;
-padding: 7px 12px;
-cursor: pointer;
-transition: background 0.15s, border-color 0.15s;
-}
-button:hover {
-border-color: var(--accent);
-}
-button.primary {
-background: var(--accent);
-color: #0b111a;
-border-color: var(--accent);
-}
-button.primary:hover {
-filter: brightness(1.08);
-}
-button.active {
-background: var(--accent-dim);
-border-color: var(--accent);
-color: var(--accent);
-}
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent);
+      color: #0b111a;
+      border-color: var(--accent);
+    }
+    button.primary:hover {
+      filter: brightness(1.08);
+    }
+    button.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
 
-.hud {
-display: grid;
-grid-template-columns: repeat(3, 1fr);
-gap: 8px;
-padding: 10px 14px;
-background: #141922;
-border-bottom: 1px solid var(--border);
-}
-.hud-item {
-background: var(--bg-panel);
-border: 1px solid var(--border);
-border-radius: 8px;
-padding: 8px 10px;
-text-align: center;
-}
-.hud-label {
-font-size: 0.7rem;
-color: var(--text-sub);
-display: block;
-margin-bottom: 2px;
-}
-.hud-value {
-font-size: 1.15rem;
-font-weight: 700;
-font-variant-numeric: tabular-nums;
-}
-.hud-value.congestion-warn { color: var(--warn); }
-.hud-value.congestion-danger { color: var(--danger); }
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 14px;
+      background: #141922;
+      border-bottom: 1px solid var(--border);
+    }
+    .hud-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .hud-label {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .hud-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-value.congestion-warn { color: var(--warn); }
+    .hud-value.congestion-danger { color: var(--danger); }
 
-main {
-flex: 1;
-display: flex;
-flex-direction: column;
-align-items: center;
-padding: 12px;
-gap: 10px;
-}
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      gap: 10px;
+    }
 
-.toolbar {
-width: 100%;
-max-width: 900px;
-display: flex;
-flex-wrap: wrap;
-align-items: center;
-justify-content: space-between;
-gap: 8px;
-background: var(--bg-panel);
-border: 1px solid var(--border);
-border-radius: 8px;
-padding: 8px 10px;
-}
-.tool-group {
-display: flex;
-flex-wrap: wrap;
-gap: 6px;
-}
-.tool-hint {
-font-size: 0.75rem;
-color: var(--text-sub);
-}
+    .toolbar {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tool-hint {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
 
-.canvas-wrap {
-width: 100%;
-max-width: 900px;
-background: var(--bg-panel);
-border: 1px solid var(--border);
-border-radius: 10px;
-overflow: hidden;
-position: relative;
-touch-action: none;
-}
+    .canvas-wrap {
+      width: 100%;
+      max-width: 900px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      touch-action: none;
+    }
 
-canvas {
-display: block;
-width: 100%;
-height: auto;
-aspect-ratio: 16 / 10;
-cursor: crosshair;
-}
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      cursor: crosshair;
+    }
 
-.legend {
-width: 100%;
-max-width: 900px;
-display: flex;
-flex-wrap: wrap;
-gap: 12px;
-font-size: 0.75rem;
-color: var(--text-sub);
-padding: 2px 4px;
-}
-.legend-item {
-display: flex;
-align-items: center;
-gap: 5px;
-}
-.dot {
-width: 10px;
-height: 10px;
-border-radius: 50%;
-display: inline-block;
-}
-.box {
-width: 12px;
-height: 8px;
-border-radius: 2px;
-display: inline-block;
-}
-</style>
+    .legend {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.75rem;
+      color: var(--text-sub);
+      padding: 2px 4px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .box {
+      width: 12px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+  </style>
 </head>
 <body>
 
-<header>
-"<div class=""header-left"">"
-"<a href=""../index.html"" class=""back-link"">← TOP</a>"
-"<div class=""title-wrap"">"
-<h1>station crowd</h1>
-"<span class=""stage-badge"" id=""stageName"">読み込み中...</span>"
-</div>
-</div>
-"<div class=""header-controls"">"
-"<button id=""btnToggle"" class=""primary"">開始</button>"
-"<button id=""btnReset"">リセット</button>"
-</div>
-</header>
+  <header>
+    <div class="header-left">
+      <a href="../index.html" class="back-link">← TOP</a>
+      <div class="title-wrap">
+        <h1>station crowd</h1>
+        <span class="stage-badge" id="stageName">読み込み中...</span>
+      </div>
+    </div>
+    <div class="header-controls">
+      <button id="btnToggle" class="primary">開始</button>
+      <button id="btnReset">リセット</button>
+    </div>
+  </header>
 
-"<section class=""hud"" aria-label=""ステータス表示"">"
-"<div class=""hud-item"">"
-"<span class=""hud-label"">滞留数（混雑）</span>"
-"<span class=""hud-value"" id=""hudCongested"">0</span>"
-</div>
-"<div class=""hud-item"">"
-"<span class=""hud-label"">処理人数</span>"
-"<span class=""hud-value"" id=""hudProcessed"">0</span>"
-</div>
-"<div class=""hud-item"">"
-"<span class=""hud-label"">経過時間</span>"
-"<span class=""hud-value"" id=""hudTime"">00:00</span>"
-</div>
-</section>
+  <section class="hud" aria-label="ステータス表示">
+    <div class="hud-item">
+      <span class="hud-label">滞留数（混雑）</span>
+      <span class="hud-value" id="hudCongested">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">処理人数</span>
+      <span class="hud-value" id="hudProcessed">0</span>
+    </div>
+    <div class="hud-item">
+      <span class="hud-label">経過時間</span>
+      <span class="hud-value" id="hudTime">00:00</span>
+    </div>
+  </section>
 
-<main>
-"<div class=""toolbar"">"
-"<div class=""tool-group"">"
-"<button class=""tool-btn active"" data-tool=""staff"">案内スタッフ (残<span id=""staffLeft"">6</span>)</button>"
-"<button class=""tool-btn"" data-tool=""barrier"">仕切り・レーン (残<span id=""barrierLeft"">16</span>)</button>"
-"<button class=""tool-btn"" data-tool=""remove"">撤去</button>"
-</div>
-"<div class=""tool-hint"" id=""toolHint"">画面をクリック/タップして配置</div>"
-</div>
+  <main>
+    <div class="toolbar">
+      <div class="tool-group">
+        <button class="tool-btn active" data-tool="staff">案内スタッフ (残<span id="staffLeft">6</span>)</button>
+        <button class="tool-btn" data-tool="barrier">仕切り・レーン (残<span id="barrierLeft">16</span>)</button>
+        <button class="tool-btn" data-tool="remove">撤去</button>
+      </div>
+      <div class="tool-hint" id="toolHint">画面をクリック/タップして配置</div>
+    </div>
 
-"<div class=""canvas-wrap"">"
-"<canvas id=""gameCanvas"" width=""800"" height=""500""></canvas>"
-</div>
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="800" height="500"></canvas>
+    </div>
 
-"<div class=""legend"">"
-"<div class=""legend-item""><span class=""dot"" style=""background:#4dabf7;""></span>乗客（順流）</div>"
-"<div class=""legend-item""><span class=""dot"" style=""background:#fcc419;""></span>逆流・急ぎ客</div>"
-"<div class=""legend-item""><span class=""dot"" style=""background:#ff6b6b;""></span>滞留中</div>"
-"<div class=""legend-item""><span class=""dot"" style=""background:#51cf66;""></span>案内スタッフ（周囲を誘導・加速）</div>"
-"<div class=""legend-item""><span class=""box"" style=""background:#74c0fc;""></span>仕切り（通行規制）</div>"
-"<div class=""legend-item""><span class=""box"" style=""background:#38465d; border:1px solid #4dabf7;""></span>改札機 / 階段</div>"
-</div>
-</main>
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#4dabf7;"></span>乗客（順流）</div>
+      <div class="legend-item"><span class="dot" style="background:#fcc419;"></span>逆流・急ぎ客</div>
+      <div class="legend-item"><span class="dot" style="background:#ff6b6b;"></span>滞留中</div>
+      <div class="legend-item"><span class="dot" style="background:#51cf66;"></span>案内スタッフ（周囲を誘導・加速）</div>
+      <div class="legend-item"><span class="box" style="background:#74c0fc;"></span>仕切り（通行規制）</div>
+      <div class="legend-item"><span class="box" style="background:#38465d; border:1px solid #4dabf7;"></span>改札機 / 階段</div>
+    </div>
+  </main>
 
-<script>
-const STAGES = {
-morning-gate': {
-id: 'morning-gate',
-name: 'STAGE 1: morning-gate（朝の改札ラッシュ）',
-spawnRate: 2.3,
-reverseRatio: 0.12,
-staffLimit: 6,
-barrierLimit: 16,
-walls: [
-{ x: 380, y: 0,   w: 28, h: 70,  type: 'wall' },
-{ x: 380, y: 120, w: 28, h: 55,  type: 'gate' },
-{ x: 380, y: 220, w: 28, h: 55,  type: 'gate' },
-{ x: 380, y: 320, w: 28, h: 55,  type: 'gate' },
-{ x: 380, y: 420, w: 28, h: 80,  type: 'wall' },
-],
-stairs: [
-{ x: 640, y: 60,  w: 110, h: 120, label: '1・2番線 階段' },
-{ x: 640, y: 320, w: 110, h: 120, label: '3・4番線 階段' },
-],
-spawns: [
-{ x: 25, y: 120, dir: 1 },
-{ x: 25, y: 250, dir: 1 },
-{ x: 25, y: 380, dir: 1 },
-],
-reverseSpawns: [
-{ x: 775, y: 120, dir: -1 },
-{ x: 775, y: 380, dir: -1 },
-],
-goalsRight: [
-{ x: 765, y: 120 },
-{ x: 765, y: 380 },
-],
-goalsLeft: [
-{ x: 10, y: 250 },
-],
-zones: [
-{ x: 0,   y: 0, w: 380, h: 500, label: '改札外コンコース', color: 'rgba(255,255,255,0.015)' },
-{ x: 408, y: 0, w: 392, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
-]
-},
-stair-cross': {
-id: 'stair-cross',
-name: 'STAGE 2: stair-cross（階段・コンコース交差）',
-spawnRate: 2.8,
-reverseRatio: 0.35,
-staffLimit: 7,
-barrierLimit: 20,
-walls: [
-{ x: 260, y: 190, w: 40, h: 120, type: 'wall' },
-{ x: 500, y: 190, w: 40, h: 120, type: 'wall' },
-{ x: 170, y: 0,   w: 24, h: 65,  type: 'gate' },
-{ x: 170, y: 435, w: 24, h: 65,  type: 'gate' },
-],
-stairs: [
-{ x: 320, y: 185, w: 160, h: 130, label: '中央乗換階段' },
-{ x: 645, y: 40,  w: 110, h: 110, label: '北口改札' },
-{ x: 645, y: 350, w: 110, h: 110, label: '南口改札' },
-],
-spawns: [
-{ x: 25, y: 100, dir: 1 },
-{ x: 25, y: 400, dir: 1 },
-],
-reverseSpawns: [
-{ x: 775, y: 95,  dir: -1 },
-{ x: 775, y: 405, dir: -1 },
-],
-goalsRight: [
-{ x: 765, y: 95 },
-{ x: 765, y: 405 },
-],
-goalsLeft: [
-{ x: 10, y: 100 },
-{ x: 10, y: 400 },
-],
-zones: [
-{ x: 0,   y: 0, w: 800, h: 500, label: '乗換コンコース（交差エリア）', color: 'rgba(77,171,247,0.02)' },
-]
-},
-last-train': {
-id: 'last-train',
-name: 'STAGE 3: last-train（終電ダッシュ・逆流混在）',
-spawnRate: 3.4,
-reverseRatio: 0.45,
-staffLimit: 8,
-barrierLimit: 24,
-walls: [
-{ x: 340, y: 0,   w: 32, h: 150, type: 'wall' },
-{ x: 340, y: 215, w: 32, h: 70,  type: 'gate' },
-{ x: 340, y: 350, w: 32, h: 150, type: 'wall' },
-{ x: 560, y: 170, w: 28, h: 160, type: 'wall' },
-],
-stairs: [
-{ x: 640, y: 40,  w: 120, h: 130, label: '最終電車ホーム' },
-{ x: 640, y: 330, w: 120, h: 130, label: '最終バス連絡口' },
-],
-spawns: [
-{ x: 25, y: 190, dir: 1 },
-{ x: 25, y: 310, dir: 1 },
-],
-reverseSpawns: [
-{ x: 775, y: 105, dir: -1 },
-{ x: 775, y: 395, dir: -1 },
-],
-goalsRight: [
-{ x: 765, y: 105 },
-{ x: 765, y: 395 },
-],
-goalsLeft: [
-{ x: 10, y: 250 },
-],
-zones: [
-{ x: 0,   y: 0, w: 340, h: 500, label: '改札外（駆け込みエリア）', color: 'rgba(255,107,107,0.03)' },
-{ x: 372, y: 0, w: 428, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
-]
-}
-};
+  <script>
+    const STAGES = {
+      'morning-gate': {
+        id: 'morning-gate',
+        name: 'STAGE 1: morning-gate（朝の改札ラッシュ）',
+        spawnRate: 2.3,
+        reverseRatio: 0.12,
+        staffLimit: 6,
+        barrierLimit: 16,
+        walls: [
+          { x: 380, y: 0,   w: 28, h: 70,  type: 'wall' },
+          { x: 380, y: 120, w: 28, h: 55,  type: 'gate' },
+          { x: 380, y: 220, w: 28, h: 55,  type: 'gate' },
+          { x: 380, y: 320, w: 28, h: 55,  type: 'gate' },
+          { x: 380, y: 420, w: 28, h: 80,  type: 'wall' },
+        ],
+        stairs: [
+          { x: 640, y: 60,  w: 110, h: 120, label: '1・2番線 階段' },
+          { x: 640, y: 320, w: 110, h: 120, label: '3・4番線 階段' },
+        ],
+        spawns: [
+          { x: 25, y: 120, dir: 1 },
+          { x: 25, y: 250, dir: 1 },
+          { x: 25, y: 380, dir: 1 },
+        ],
+        reverseSpawns: [
+          { x: 775, y: 120, dir: -1 },
+          { x: 775, y: 380, dir: -1 },
+        ],
+        goalsRight: [
+          { x: 765, y: 120 },
+          { x: 765, y: 380 },
+        ],
+        goalsLeft: [
+          { x: 10, y: 250 },
+        ],
+        zones: [
+          { x: 0,   y: 0, w: 380, h: 500, label: '改札外コンコース', color: 'rgba(255,255,255,0.015)' },
+          { x: 408, y: 0, w: 392, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
+        ]
+      },
+      'stair-cross': {
+        id: 'stair-cross',
+        name: 'STAGE 2: stair-cross（階段・コンコース交差）',
+        spawnRate: 2.8,
+        reverseRatio: 0.35,
+        staffLimit: 7,
+        barrierLimit: 20,
+        walls: [
+          { x: 260, y: 190, w: 40, h: 120, type: 'wall' },
+          { x: 500, y: 190, w: 40, h: 120, type: 'wall' },
+          { x: 170, y: 0,   w: 24, h: 65,  type: 'gate' },
+          { x: 170, y: 435, w: 24, h: 65,  type: 'gate' },
+        ],
+        stairs: [
+          { x: 320, y: 185, w: 160, h: 130, label: '中央乗換階段' },
+          { x: 645, y: 40,  w: 110, h: 110, label: '北口改札' },
+          { x: 645, y: 350, w: 110, h: 110, label: '南口改札' },
+        ],
+        spawns: [
+          { x: 25, y: 100, dir: 1 },
+          { x: 25, y: 400, dir: 1 },
+        ],
+        reverseSpawns: [
+          { x: 775, y: 95,  dir: -1 },
+          { x: 775, y: 405, dir: -1 },
+        ],
+        goalsRight: [
+          { x: 765, y: 95 },
+          { x: 765, y: 405 },
+        ],
+        goalsLeft: [
+          { x: 10, y: 100 },
+          { x: 10, y: 400 },
+        ],
+        zones: [
+          { x: 0,   y: 0, w: 800, h: 500, label: '乗換コンコース（交差エリア）', color: 'rgba(77,171,247,0.02)' },
+        ]
+      },
+      'last-train': {
+        id: 'last-train',
+        name: 'STAGE 3: last-train（終電ダッシュ・逆流混在）',
+        spawnRate: 3.4,
+        reverseRatio: 0.45,
+        staffLimit: 8,
+        barrierLimit: 24,
+        walls: [
+          { x: 340, y: 0,   w: 32, h: 150, type: 'wall' },
+          { x: 340, y: 215, w: 32, h: 70,  type: 'gate' },
+          { x: 340, y: 350, w: 32, h: 150, type: 'wall' },
+          { x: 560, y: 170, w: 28, h: 160, type: 'wall' },
+        ],
+        stairs: [
+          { x: 640, y: 40,  w: 120, h: 130, label: '最終電車ホーム' },
+          { x: 640, y: 330, w: 120, h: 130, label: '最終バス連絡口' },
+        ],
+        spawns: [
+          { x: 25, y: 190, dir: 1 },
+          { x: 25, y: 310, dir: 1 },
+        ],
+        reverseSpawns: [
+          { x: 775, y: 105, dir: -1 },
+          { x: 775, y: 395, dir: -1 },
+        ],
+        goalsRight: [
+          { x: 765, y: 105 },
+          { x: 765, y: 395 },
+        ],
+        goalsLeft: [
+          { x: 10, y: 250 },
+        ],
+        zones: [
+          { x: 0,   y: 0, w: 340, h: 500, label: '改札外（駆け込みエリア）', color: 'rgba(255,107,107,0.03)' },
+          { x: 372, y: 0, w: 428, h: 500, label: '改札内・ホーム連絡通路', color: 'rgba(77,171,247,0.03)' },
+        ]
+      }
+    };
 
-const params = new URLSearchParams(window.location.search);
-const stageParam = params.get('stage');
-const currentStage = STAGES[stageParam] ? STAGES[stageParam] : STAGES['morning-gate'];
+    const params = new URLSearchParams(window.location.search);
+    const stageParam = params.get('stage');
+    const currentStage = STAGES[stageParam] ? STAGES[stageParam] : STAGES['morning-gate'];
 
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas ? canvas.getContext('2d') : null;
-const stageNameEl = document.getElementById('stageName');
-const btnToggle = document.getElementById('btnToggle');
-const btnReset = document.getElementById('btnReset');
-const hudCongested = document.getElementById('hudCongested');
-const hudProcessed = document.getElementById('hudProcessed');
-const hudTime = document.getElementById('hudTime');
-const staffLeftEl = document.getElementById('staffLeft');
-const barrierLeftEl = document.getElementById('barrierLeft');
-const toolHint = document.getElementById('toolHint');
-const toolButtons = document.querySelectorAll('.tool-btn');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const stageNameEl = document.getElementById('stageName');
+    const btnToggle = document.getElementById('btnToggle');
+    const btnReset = document.getElementById('btnReset');
+    const hudCongested = document.getElementById('hudCongested');
+    const hudProcessed = document.getElementById('hudProcessed');
+    const hudTime = document.getElementById('hudTime');
+    const staffLeftEl = document.getElementById('staffLeft');
+    const barrierLeftEl = document.getElementById('barrierLeft');
+    const toolHint = document.getElementById('toolHint');
+    const toolButtons = document.querySelectorAll('.tool-btn');
 
-stageNameEl.textContent = currentStage.name;
+    stageNameEl.textContent = currentStage.name;
 
-let running = false;
-let elapsedTime = 0;
-let spawnAcc = 0;
-let processedCount = 0;
-let congestedCount = 0;
-let currentTool = 'staff';
+    let running = false;
+    let elapsedTime = 0;
+    let spawnAcc = 0;
+    let processedCount = 0;
+    let congestedCount = 0;
+    let currentTool = 'staff';
 
-let agents = [];
-let staffList = [];
-let barrierList = [];
+    let agents = [];
+    let staffList = [];
+    let barrierList = [];
 
-const AGENT_RADIUS = 5.5;
-const STAFF_RADIUS = 11;
-const STAFF_EFFECT_RADIUS = 72;
-const BARRIER_SIZE = { w: 18, h: 36 };
+    const AGENT_RADIUS = 5.5;
+    const STAFF_RADIUS = 11;
+    const STAFF_EFFECT_RADIUS = 72;
+    const BARRIER_SIZE = { w: 18, h: 36 };
 
-function resetGame() {
-running = false;
-btnToggle.textContent = '開始';
-btnToggle.classList.add('primary');
-elapsedTime = 0;
-spawnAcc = 0;
-processedCount = 0;
-congestedCount = 0;
-agents = [];
-staffList = [];
-barrierList = [];
-updateHUD();
-updateToolCounts();
-draw();
-}
+    function resetGame() {
+      running = false;
+      btnToggle.textContent = '開始';
+      btnToggle.classList.add('primary');
+      elapsedTime = 0;
+      spawnAcc = 0;
+      processedCount = 0;
+      congestedCount = 0;
+      agents = [];
+      staffList = [];
+      barrierList = [];
+      updateHUD();
+      updateToolCounts();
+      draw();
+    }
 
-function updateToolCounts() {
-staffLeftEl.textContent = Math.max(0, currentStage.staffLimit - staffList.length);
-barrierLeftEl.textContent = Math.max(0, currentStage.barrierLimit - barrierList.length);
-}
+    function updateToolCounts() {
+      staffLeftEl.textContent = Math.max(0, currentStage.staffLimit - staffList.length);
+      barrierLeftEl.textContent = Math.max(0, currentStage.barrierLimit - barrierList.length);
+    }
 
-function formatTime(sec) {
-const m = Math.floor(sec / 60);
-const s = Math.floor(sec % 60);
-return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
 
-function updateHUD() {
-hudCongested.textContent = congestedCount;
-hudCongested.className = 'hud-value';
-if (congestedCount >= 25) hudCongested.classList.add('congestion-danger');
-else if (congestedCount >= 12) hudCongested.classList.add('congestion-warn');
+    function updateHUD() {
+      hudCongested.textContent = congestedCount;
+      hudCongested.className = 'hud-value';
+      if (congestedCount >= 25) hudCongested.classList.add('congestion-danger');
+      else if (congestedCount >= 12) hudCongested.classList.add('congestion-warn');
 
-hudProcessed.textContent = processedCount;
-hudTime.textContent = formatTime(elapsedTime);
-}
+      hudProcessed.textContent = processedCount;
+      hudTime.textContent = formatTime(elapsedTime);
+    }
 
-function spawnAgent() {
-const isReverse = Math.random() < currentStage.reverseRatio;
-const list = isReverse ? currentStage.reverseSpawns : currentStage.spawns;
-const sp = list[Math.floor(Math.random() * list.length)];
-const goals = isReverse ? currentStage.goalsLeft : currentStage.goalsRight;
-const goal = goals[Math.floor(Math.random() * goals.length)];
+    function spawnAgent() {
+      const isReverse = Math.random() < currentStage.reverseRatio;
+      const list = isReverse ? currentStage.reverseSpawns : currentStage.spawns;
+      const sp = list[Math.floor(Math.random() * list.length)];
+      const goals = isReverse ? currentStage.goalsLeft : currentStage.goalsRight;
+      const goal = goals[Math.floor(Math.random() * goals.length)];
 
-agents.push({
-x: sp.x + (Math.random() - 0.5) * 16,
-y: sp.y + (Math.random() - 0.5) * 50,
-vx: 0,
-vy: 0,
-goalX: goal.x,
-goalY: goal.y + (Math.random() - 0.5) * 40,
-baseSpeed: isReverse ? 68 + Math.random() * 18 : 56 + Math.random() * 18,
-isReverse,
-congested: false,
-});
-}
+      agents.push({
+        x: sp.x + (Math.random() - 0.5) * 16,
+        y: sp.y + (Math.random() - 0.5) * 50,
+        vx: 0,
+        vy: 0,
+        goalX: goal.x,
+        goalY: goal.y + (Math.random() - 0.5) * 40,
+        baseSpeed: isReverse ? 68 + Math.random() * 18 : 56 + Math.random() * 18,
+        isReverse,
+        congested: false,
+      });
+    }
 
-function resolveRectCollision(agent, rect) {
-const nearestX = Math.max(rect.x, Math.min(agent.x, rect.x + rect.w));
-const nearestY = Math.max(rect.y, Math.min(agent.y, rect.y + rect.h));
-const dx = agent.x - nearestX;
-const dy = agent.y - nearestY;
-const distSq = dx * dx + dy * dy;
-if (distSq < AGENT_RADIUS * AGENT_RADIUS) {
-const dist = Math.sqrt(distSq) || 0.001;
-const overlap = AGENT_RADIUS - dist;
-agent.x += (dx / dist) * overlap;
-agent.y += (dy / dist) * overlap;
-}
-}
+    function resolveRectCollision(agent, rect) {
+      const nearestX = Math.max(rect.x, Math.min(agent.x, rect.x + rect.w));
+      const nearestY = Math.max(rect.y, Math.min(agent.y, rect.y + rect.h));
+      const dx = agent.x - nearestX;
+      const dy = agent.y - nearestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < AGENT_RADIUS * AGENT_RADIUS) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = AGENT_RADIUS - dist;
+        agent.x += (dx / dist) * overlap;
+        agent.y += (dy / dist) * overlap;
+      }
+    }
 
-function stepSimulation(dt) {
-elapsedTime += dt;
-spawnAcc += dt * currentStage.spawnRate;
-while (spawnAcc >= 1) {
-if (agents.length < 180) spawnAgent();
-spawnAcc -= 1;
-}
+    function stepSimulation(dt) {
+      elapsedTime += dt;
+      spawnAcc += dt * currentStage.spawnRate;
+      while (spawnAcc >= 1) {
+        if (agents.length < 180) spawnAgent();
+        spawnAcc -= 1;
+      }
 
-const obstacles = [...currentStage.walls, ...barrierList];
-let curCongested = 0;
+      const obstacles = [...currentStage.walls, ...barrierList];
+      let curCongested = 0;
 
-for (let i = agents.length - 1; i >= 0; i--) {
-const a = agents[i];
+      for (let i = agents.length - 1; i >= 0; i--) {
+        const a = agents[i];
 
-const gx = a.goalX - a.x;
-const gy = a.goalY - a.y;
-const gDist = Math.hypot(gx, gy) || 1;
-let dirX = gx / gDist;
-let dirY = gy / gDist;
+        const gx = a.goalX - a.x;
+        const gy = a.goalY - a.y;
+        const gDist = Math.hypot(gx, gy) || 1;
+        let dirX = gx / gDist;
+        let dirY = gy / gDist;
 
-let speedMult = 1.0;
-for (const st of staffList) {
-const sx = a.x - st.x;
-const sy = a.y - st.y;
-const sDist = Math.hypot(sx, sy);
-if (sDist < STAFF_EFFECT_RADIUS) {
-speedMult = 1.45;
-dirX = dirX * 1.15;
-dirY = dirY * 0.85;
-}
-}
+        let speedMult = 1.0;
+        for (const st of staffList) {
+          const sx = a.x - st.x;
+          const sy = a.y - st.y;
+          const sDist = Math.hypot(sx, sy);
+          if (sDist < STAFF_EFFECT_RADIUS) {
+            speedMult = 1.45;
+            dirX = dirX * 1.15;
+            dirY = dirY * 0.85;
+          }
+        }
 
-let sepX = 0;
-let sepY = 0;
-let neighbors = 0;
-for (let j = 0; j < agents.length; j++) {
-if (i === j) continue;
-const b = agents[j];
-const dx = a.x - b.x;
-const dy = a.y - b.y;
-const dSq = dx * dx + dy * dy;
-const minDist = AGENT_RADIUS * 2.35;
-if (dSq > 0 && dSq < minDist * minDist) {
-const d = Math.sqrt(dSq);
-const push = (minDist - d) / minDist;
-sepX += (dx / d) * push * 1.9;
-sepY += (dy / d) * push * 1.9;
-neighbors++;
-}
-}
+        let sepX = 0;
+        let sepY = 0;
+        let neighbors = 0;
+        for (let j = 0; j < agents.length; j++) {
+          if (i === j) continue;
+          const b = agents[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dSq = dx * dx + dy * dy;
+          const minDist = AGENT_RADIUS * 2.35;
+          if (dSq > 0 && dSq < minDist * minDist) {
+            const d = Math.sqrt(dSq);
+            const push = (minDist - d) / minDist;
+            sepX += (dx / d) * push * 1.9;
+            sepY += (dy / d) * push * 1.9;
+            neighbors++;
+          }
+        }
 
-const speed = a.baseSpeed * speedMult;
-const desiredVx = (dirX + sepX) * speed;
-const desiredVy = (dirY + sepY) * speed;
+        const speed = a.baseSpeed * speedMult;
+        const desiredVx = (dirX + sepX) * speed;
+        const desiredVy = (dirY + sepY) * speed;
 
-a.vx += (desiredVx - a.vx) * Math.min(1, dt * 8);
-a.vy += (desiredVy - a.vy) * Math.min(1, dt * 8);
+        a.vx += (desiredVx - a.vx) * Math.min(1, dt * 8);
+        a.vy += (desiredVy - a.vy) * Math.min(1, dt * 8);
 
-const prevX = a.x;
-const prevY = a.y;
+        const prevX = a.x;
+        const prevY = a.y;
 
-a.x += a.vx * dt;
-a.y += a.vy * dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
 
-if (a.y < AGENT_RADIUS) a.y = AGENT_RADIUS;
-if (a.y > canvas.height - AGENT_RADIUS) a.y = canvas.height - AGENT_RADIUS;
+        if (a.y < AGENT_RADIUS) a.y = AGENT_RADIUS;
+        if (a.y > canvas.height - AGENT_RADIUS) a.y = canvas.height - AGENT_RADIUS;
 
-for (const rect of obstacles) {
-resolveRectCollision(a, rect);
-}
+        for (const rect of obstacles) {
+          resolveRectCollision(a, rect);
+        }
 
-const movedSpeed = Math.hypot(a.x - prevX, a.y - prevY) / (dt || 0.016);
-a.congested = movedSpeed < 22 || neighbors >= 4;
-if (a.congested) curCongested++;
+        const movedSpeed = Math.hypot(a.x - prevX, a.y - prevY) / (dt || 0.016);
+        a.congested = movedSpeed < 22 || neighbors >= 4;
+        if (a.congested) curCongested++;
 
-if (gDist < 22 || (!a.isReverse && a.x > 775) || (a.isReverse && a.x < 20)) {
-agents.splice(i, 1);
-processedCount++;
-}
-}
+        if (gDist < 22 || (!a.isReverse && a.x > 775) || (a.isReverse && a.x < 20)) {
+          agents.splice(i, 1);
+          processedCount++;
+        }
+      }
 
-congestedCount = curCongested;
-updateHUD();
-}
+      congestedCount = curCongested;
+      updateHUD();
+    }
 
-function draw() {
-if (!ctx || !canvas) return;
-ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function draw() {
+      if (!ctx || !canvas) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-ctx.fillStyle = '#141923';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#141923';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-for (const z of currentStage.zones) {
-ctx.fillStyle = z.color;
-ctx.fillRect(z.x, z.y, z.w, z.h);
-ctx.fillStyle = 'rgba(154,167,184,0.45)';
-ctx.font = 'bold 12px sans-serif';
-ctx.fillText(z.label, z.x + 14, z.y + 22);
-}
+      for (const z of currentStage.zones) {
+        ctx.fillStyle = z.color;
+        ctx.fillRect(z.x, z.y, z.w, z.h);
+        ctx.fillStyle = 'rgba(154,167,184,0.45)';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(z.label, z.x + 14, z.y + 22);
+      }
 
-ctx.save();
-ctx.strokeStyle = 'rgba(77,171,247,0.12)';
-ctx.setLineDash([6, 8]);
-ctx.lineWidth = 2;
-ctx.beginPath();
-ctx.moveTo(0, 250);
-ctx.lineTo(800, 250);
-ctx.stroke();
-ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(77,171,247,0.12)';
+      ctx.setLineDash([6, 8]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 250);
+      ctx.lineTo(800, 250);
+      ctx.stroke();
+      ctx.restore();
 
-for (const st of currentStage.stairs) {
-ctx.fillStyle = '#1f2938';
-ctx.strokeStyle = '#3b4c66';
-ctx.lineWidth = 2;
-ctx.fillRect(st.x, st.y, st.w, st.h);
-ctx.strokeRect(st.x, st.y, st.w, st.h);
+      for (const st of currentStage.stairs) {
+        ctx.fillStyle = '#1f2938';
+        ctx.strokeStyle = '#3b4c66';
+        ctx.lineWidth = 2;
+        ctx.fillRect(st.x, st.y, st.w, st.h);
+        ctx.strokeRect(st.x, st.y, st.w, st.h);
 
-ctx.strokeStyle = 'rgba(154,167,184,0.22)';
-ctx.lineWidth = 1;
-for (let sy = st.y + 16; sy < st.y + st.h; sy += 14) {
-ctx.beginPath();
-ctx.moveTo(st.x + 6, sy);
-ctx.lineTo(st.x + st.w - 6, sy);
-ctx.stroke();
-}
-ctx.fillStyle = '#cfe2ff';
-ctx.font = 'bold 11px sans-serif';
-ctx.textAlign = 'center';
-ctx.fillText(st.label, st.x + st.w / 2, st.y + st.h / 2 + 4);
-ctx.textAlign = 'left';
-}
+        ctx.strokeStyle = 'rgba(154,167,184,0.22)';
+        ctx.lineWidth = 1;
+        for (let sy = st.y + 16; sy < st.y + st.h; sy += 14) {
+          ctx.beginPath();
+          ctx.moveTo(st.x + 6, sy);
+          ctx.lineTo(st.x + st.w - 6, sy);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#cfe2ff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.label, st.x + st.w / 2, st.y + st.h / 2 + 4);
+        ctx.textAlign = 'left';
+      }
 
-for (const w of currentStage.walls) {
-if (w.type === 'gate') {
-ctx.fillStyle = '#2d3b52';
-ctx.strokeStyle = '#4dabf7';
-ctx.lineWidth = 1.5;
-ctx.fillRect(w.x, w.y, w.w, w.h);
-ctx.strokeRect(w.x, w.y, w.w, w.h);
-} else {
-ctx.fillStyle = '#2a3342';
-ctx.strokeStyle = '#414f66';
-ctx.lineWidth = 1;
-ctx.fillRect(w.x, w.y, w.w, w.h);
-ctx.strokeRect(w.x, w.y, w.w, w.h);
-}
-}
+      for (const w of currentStage.walls) {
+        if (w.type === 'gate') {
+          ctx.fillStyle = '#2d3b52';
+          ctx.strokeStyle = '#4dabf7';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(w.x, w.y, w.w, w.h);
+          ctx.strokeRect(w.x, w.y, w.w, w.h);
+        } else {
+          ctx.fillStyle = '#2a3342';
+          ctx.strokeStyle = '#414f66';
+          ctx.lineWidth = 1;
+          ctx.fillRect(w.x, w.y, w.w, w.h);
+          ctx.strokeRect(w.x, w.y, w.w, w.h);
+        }
+      }
 
-for (const b of barrierList) {
-ctx.fillStyle = 'rgba(116,192,252,0.85)';
-ctx.strokeStyle = '#e7f5ff';
-ctx.lineWidth = 1;
-ctx.fillRect(b.x, b.y, b.w, b.h);
-ctx.strokeRect(b.x, b.y, b.w, b.h);
-}
+      for (const b of barrierList) {
+        ctx.fillStyle = 'rgba(116,192,252,0.85)';
+        ctx.strokeStyle = '#e7f5ff';
+        ctx.lineWidth = 1;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      }
 
-for (const s of staffList) {
-ctx.beginPath();
-ctx.arc(s.x, s.y, STAFF_EFFECT_RADIUS, 0, Math.PI * 2);
-ctx.fillStyle = 'rgba(81,207,102,0.10)';
-ctx.fill();
-ctx.strokeStyle = 'rgba(81,207,102,0.35)';
-ctx.lineWidth = 1;
-ctx.stroke();
+      for (const s of staffList) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, STAFF_EFFECT_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(81,207,102,0.10)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(81,207,102,0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
-ctx.beginPath();
-ctx.arc(s.x, s.y, STAFF_RADIUS, 0, Math.PI * 2);
-ctx.fillStyle = '#51cf66';
-ctx.fill();
-ctx.strokeStyle = '#0b111a';
-ctx.lineWidth = 2;
-ctx.stroke();
-}
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, STAFF_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = '#51cf66';
+        ctx.fill();
+        ctx.strokeStyle = '#0b111a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
 
-for (const a of agents) {
-ctx.beginPath();
-ctx.arc(a.x, a.y, AGENT_RADIUS, 0, Math.PI * 2);
-if (a.congested) {
-ctx.fillStyle = '#ff6b6b';
-} else if (a.isReverse) {
-ctx.fillStyle = '#fcc419';
-} else {
-ctx.fillStyle = '#4dabf7';
-}
-ctx.fill();
-}
-
-if (!running && elapsedTime === 0) {
-ctx.fillStyle = 'rgba(17,20,26,0.5)';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
-ctx.fillStyle = '#eef2f7';
-ctx.font = 'bold 20px sans-serif';
-ctx.textAlign = 'center';
-ctx.fillText('「開始」を押してシミュレーションスタート', canvas.width / 2, canvas.height / 2 - 6);
-ctx.fillStyle = '#9aa7b8';
-ctx.font = '13px sans-serif';
-ctx.fillText('画面タップでスタッフや仕切りを事前配置できます', canvas.width / 2, canvas.height / 2 + 20);
-ctx.textAlign = 'left';
-}
-}
-
-let lastTimestamp = performance.now();
-function loop(now) {
-const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
-lastTimestamp = now;
-
-if (running) {
-stepSimulation(dt);
-}
-draw();
-requestAnimationFrame(loop);
-}
-
-function getCanvasCoords(e) {
-const rect = canvas.getBoundingClientRect();
-const scaleX = canvas.width / rect.width;
-const scaleY = canvas.height / rect.height;
-return {
-x: (e.clientX - rect.left) * scaleX,
-y: (e.clientY - rect.top) * scaleY
-};
-}
-
-if (canvas) {
-canvas.addEventListener('pointerdown', (e) => {
-const { x, y } = getCanvasCoords(e);
-
-if (currentTool === 'staff') {
-if (staffList.length >= currentStage.staffLimit) return;
-staffList.push({ x, y, r: STAFF_RADIUS });
-updateToolCounts();
-} else if (currentTool === 'barrier') {
-if (barrierList.length >= currentStage.barrierLimit) return;
-barrierList.push({
-x: x - BARRIER_SIZE.w / 2,
-y: y - BARRIER_SIZE.h / 2,
-w: BARRIER_SIZE.w,
-h: BARRIER_SIZE.h
-});
-updateToolCounts();
-} else if (currentTool === 'remove') {
-const sIdx = staffList.findIndex(s => Math.hypot(s.x - x, s.y - y) <= STAFF_RADIUS + 14);
-if (sIdx !== -1) {
-staffList.splice(sIdx, 1);
-updateToolCounts();
-return;
-}
-const bIdx = barrierList.findIndex(b =>
-x >= b.x - 10 && x <= b.x + b.w + 10 &&
-y >= b.y - 10 && y <= b.y + b.h + 10
-);
-if (bIdx !== -1) {
-barrierList.splice(bIdx, 1);
-updateToolCounts();
-}
-}
-draw();
-});
-}
-
-toolButtons.forEach(btn => {
-btn.addEventListener('click', () => {
-toolButtons.forEach(b => b.classList.remove('active'));
-btn.classList.add('active');
-currentTool = btn.dataset.tool;
-
-if (currentTool === 'staff') toolHint.textContent = 'クリック/タップで案内スタッフを配置';
-else if (currentTool === 'barrier') toolHint.textContent = 'クリック/タップで仕切りを配置';
-else toolHint.textContent = '配置済みのスタッフや仕切りをタップして撤去';
-});
-});
-
-btnToggle.addEventListener('click', () => {
-running = !running;
-btnToggle.textContent = running ? '一時停止' : '再開';
-btnToggle.classList.toggle('primary', !running);
-});
-
-btnReset.addEventListener('click', resetGame);
-
-resetGame();
-requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+      for (const
