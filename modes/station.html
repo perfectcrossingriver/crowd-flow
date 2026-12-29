@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>station crowd v2.3 | CROWD FLOW</title>
+  <title>station crowd v2.4 | CROWD FLOW</title>
   <style>
     :root {
       --bg-dark: #11141a; --bg-panel: #181e28; --bg-card: #202836;
@@ -66,6 +66,14 @@
       width: 100%; max-width: 980px; background: var(--bg-panel); border: 1px solid var(--border);
       border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
     }
+    .inspector-box {
+      background: #121822; border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; font-size: 0.78rem; color: var(--text-main);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .inspector-reason { color: var(--warn); font-weight: 700; }
+    .inspector-reason.bad { color: var(--danger); }
+    .inspector-reason.ok { color: var(--ok); }
     .draft-bar {
       background: #141b26; border: 1px dashed var(--accent); border-radius: 8px;
       padding: 6px 10px; display: none; flex-wrap: wrap; align-items: center; gap: 6px;
@@ -88,7 +96,7 @@
     <div class="header-left">
       <a href="../index.html" class="back-link">← TOP</a>
       <div class="title-wrap">
-        <h1>station crowd v2.3</h1>
+        <h1>station crowd v2.4</h1>
         <span class="stage-badge" id="stageBadge">ステージ選択</span>
       </div>
     </div>
@@ -116,9 +124,14 @@
     <main>
       <div class="panel">
         <div class="tool-row">
-          <button class="play-tool active" data-tool="staff">案内スタッフ</button>
+          <button class="play-tool active" data-tool="inspect">乗客確認</button>
+          <button class="play-tool" data-tool="staff">案内スタッフ</button>
           <button class="play-tool" data-tool="remove_staff">スタッフ撤去</button>
           <span class="hint" id="statusHint">JSONマップ読込中...</span>
+        </div>
+        <div class="inspector-box" id="inspectorBox">
+          <span id="inspectorText">乗客をタップ/クリックすると目的地・切符状況・滞留原因を表示します</span>
+          <button id="btnClearInspect" style="padding:3px 7px;font-size:0.72rem;">選択解除</button>
         </div>
         <div class="tool-row editor-only" id="editorTools">
           <button class="ed-tool active" data-ed="outside">改札外通路(塗)</button>
@@ -182,15 +195,15 @@
 
   <script>
     const COLS = 40, ROWS = 25, TILE = 20;
-    const STORAGE_PREFIX = 'crowd_flow_station_v2_3_';
+    const STORAGE_PREFIX = 'crowd_flow_station_v2_4_';
     const TARGETS = ['up_platform', 'down_platform', 'north_exit', 'south_exit'];
-    const TARGET_LABEL = { up_platform: '上り', down_platform: '下り', north_exit: '北口', south_exit: '南口' };
+    const TARGET_LABEL = { up_platform: '上りホーム', down_platform: '下りホーム', north_exit: '北口', south_exit: '南口' };
     const FLOW_LABEL = { both: '双方向', in: '入場', out: '退場' };
 
     const STAGE_CATALOG = [
-      { id: 'morning-gate', name: 'morning-gate', desc: '朝の改札ラッシュ。IC比率が高く、上りホームへ集中します。' },
+      { id: 'morning-gate', name: 'morning-gate', desc: '朝の改札ラッシュ。北口/南口から湧き、上りホームへ集中します。' },
       { id: 'stair-cross',  name: 'stair-cross',  desc: '乗換コンコース交差。上下導線と出場客のバランスが鍵です。' },
-      { id: 'last-train',   name: 'last-train',   desc: '終電・逆流混在。北口・南口ゲート幅と滞留管理が重要です。' },
+      { id: 'last-train',   name: 'last-train',   desc: '終電・逆流混在。ホーム発→出入口向きの帰宅客も出現します。' },
       { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ（検証用）。2マス改札・可変幅出入口・看板を配置済み。' }
     ];
 
@@ -274,6 +287,7 @@ function buildPresetMap(stageId) {
     const playHeaderControls = document.getElementById('playHeaderControls');
     const badge = document.getElementById('stageBadge');
     const statusHint = document.getElementById('statusHint');
+    const inspectorText = document.getElementById('inspectorText');
     const jsonBox = document.getElementById('jsonBox');
     const draftBar = document.getElementById('draftBar');
     const draftReason = document.getElementById('draftReason');
@@ -282,9 +296,9 @@ function buildPresetMap(stageId) {
     const ctx = cv.getContext('2d');
 
     let activeStageId = null, mapData = buildPresetMap('morning-gate');
-    let timeScale = 0, minutes = 270, spawnAcc = 0, processed = 0, congested = 0;
-    let editorMode = false, playTool = 'staff', edTool = 'outside', activePointerId = null;
-    let draft = null, passengers = [], staff = [], gateCooldown = new Map();
+    let timeScale = 0, minutes = 270, spawnAcc = 0, processed = 0, congested = 0, nextPassengerId = 1;
+    let editorMode = false, playTool = 'inspect', edTool = 'outside', activePointerId = null;
+    let draft = null, selectedPassengerId = null, passengers = [], staff = [], gateCooldown = new Map();
 
     const idx = (c, r) => r * COLS + c;
     const inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
@@ -340,7 +354,7 @@ function buildPresetMap(stageId) {
     function renderStageCards() {
       stageSelectView.innerHTML = STAGE_CATALOG.map(st => {
         const saved = Boolean(localStorage.getItem(STORAGE_PREFIX + st.id));
-        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.3保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
+        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.4保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
       }).join('');
     }
 
@@ -351,35 +365,36 @@ function buildPresetMap(stageId) {
     };
 
     function showStageSelect() {
-      activeStageId = null; timeScale = 0; editorMode = false; draft = null; evaluateDraft();
+      activeStageId = null; timeScale = 0; editorMode = false; draft = null; selectedPassengerId = null; evaluateDraft();
       playView.classList.remove('active'); playHeaderControls.style.display = 'none';
       stageSelectView.style.display = 'grid'; badge.textContent = 'ステージ選択（2段目）'; renderStageCards();
     }
 
     async function enterPlayMode(stageId) {
-      activeStageId = stageId; timeScale = 0; editorMode = false; draft = null; evaluateDraft();
+      activeStageId = stageId; timeScale = 0; editorMode = false; draft = null; selectedPassengerId = null; evaluateDraft();
       document.querySelectorAll('.editor-only').forEach(el => el.classList.remove('open'));
       document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b.dataset.scale === '0'));
       stageSelectView.style.display = 'none'; playView.classList.add('active'); playHeaderControls.style.display = 'flex';
       let loaded = null;
       try { const res = await fetch(`./station/maps/${stageId}.json`, { cache: 'no-store' }); if (res.ok) { loaded = await res.json(); statusHint.textContent = `maps/${stageId}.json を読込`; } } catch (_) {}
       if (!loaded) {
-        try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.3)から読込'; } } catch (_) {}
+        try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.4)から読込'; } } catch (_) {}
       }
       mapData = (loaded && Array.isArray(loaded.tiles) && Array.isArray(loaded.gates)) ? loaded : buildPresetMap(stageId);
       if (!loaded) statusHint.textContent = '内蔵フォールバックで起動';
       badge.textContent = mapData.name || stageId;
-      minutes = 270; spawnAcc = 0; processed = 0; congested = 0; passengers = []; staff = []; gateCooldown.clear(); draw();
+      minutes = 270; spawnAcc = 0; processed = 0; congested = 0; nextPassengerId = 1;
+      passengers = []; staff = []; gateCooldown.clear(); updateInspectorUI(); draw();
     }
 
     function getScheduleProfile(min) {
       const h = (min / 60) % 24;
-      if (h < 5) return { spawn: 0.1, ic: 0.85, weights: [0.4, 0.3, 0.15, 0.15] };
-      if (h < 9.5) return { spawn: 3.4, ic: 0.82, weights: [0.58, 0.22, 0.1, 0.1] };
-      if (h < 17) return { spawn: 1.2, ic: 0.55, weights: [0.3, 0.3, 0.2, 0.2] };
-      if (h < 21.5) return { spawn: 2.9, ic: 0.72, weights: [0.22, 0.48, 0.15, 0.15] };
-      if (h < 24.2) return { spawn: 1.8, ic: 0.65, weights: [0.15, 0.2, 0.35, 0.3] };
-      return { spawn: 0.0, ic: 0.9, weights: [0, 0, 0.5, 0.5] };
+      if (h < 5) return { spawn: 0.1, ic: 0.85, commuteBack: 0.05, weights: [0.4, 0.3, 0.15, 0.15] };
+      if (h < 9.5) return { spawn: 3.2, ic: 0.82, commuteBack: 0.05, weights: [0.58, 0.22, 0.1, 0.1] };
+      if (h < 17) return { spawn: 1.1, ic: 0.55, commuteBack: 0.15, weights: [0.3, 0.3, 0.2, 0.2] };
+      if (h < 21.5) return { spawn: 2.6, ic: 0.72, commuteBack: 0.55, weights: [0.22, 0.48, 0.15, 0.15] };
+      if (h < 24.2) return { spawn: 1.6, ic: 0.65, commuteBack: 0.65, weights: [0.15, 0.2, 0.35, 0.3] };
+      return { spawn: 0.0, ic: 0.9, commuteBack: 0, weights: [0, 0, 0.5, 0.5] };
     }
     function pickTarget(weights) {
       const r = Math.random(); let acc = 0;
@@ -421,15 +436,60 @@ function buildPresetMap(stageId) {
       }
       return true;
     }
-function spawnPassenger() {
-      const prof = getScheduleProfile(minutes); if (prof.spawn <= 0) return;
+function getExitSpawnPool() {
       const pool = [];
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        if (mapData.tiles[idx(c, r)] === 1 && (c <= 3 || r <= 2 || r >= ROWS - 3)) pool.push({ c, r });
+      for (const e of mapData.exits) {
+        for (let y = e.y - 1; y <= e.y + e.h; y++) {
+          for (let x = e.x - 1; x <= e.x + e.w; x++) {
+            if (inBounds(x, y) && mapData.tiles[idx(x, y)] === 1) pool.push({ c: x, r: y, origin: TARGET_LABEL[e.kind] });
+          }
+        }
       }
-      if (!pool.length) return;
+      if (pool.length) return pool;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        if (mapData.tiles[idx(c, r)] === 1 && (c <= 3 || r <= 2 || r >= ROWS - 3)) pool.push({ c, r, origin: '外周' });
+      }
+      return pool;
+    }
+
+    function spawnPassenger() {
+      const prof = getScheduleProfile(minutes); if (prof.spawn <= 0) return;
+      const isReturn = Math.random() < prof.commuteBack;
+      if (isReturn) {
+        const lines = ['up_platform', 'down_platform'].filter(k => (mapData.platforms[k] || []).length > 0);
+        if (lines.length) {
+          const line = lines[Math.floor(Math.random() * lines.length)];
+          const pt = mapData.platforms[line][Math.floor(Math.random() * mapData.platforms[line].length)];
+          const dest = Math.random() < 0.55 ? 'north_exit' : 'south_exit';
+          const hasOutGate = mapData.gates.some(g => (g.flow || 'both') === 'both' || g.flow === 'out');
+          passengers.push({
+            id: nextPassengerId++, x: (pt.x + 0.5) * TILE, y: (pt.y + 0.5) * TILE, vx: 0, vy: 0,
+            origin: TARGET_LABEL[line], ticketType: 'IC/定期', state: 'to_exit', target: dest,
+            wait: 0, stuckSec: 0, congested: false, reason: hasOutGate ? '移動中' : '退場可能改札なし'
+          });
+          return;
+        }
+      }
+      const pool = getExitSpawnPool(); if (!pool.length) return;
       const sp = pool[Math.floor(Math.random() * pool.length)];
-      passengers.push({ x: (sp.c + 0.5) * TILE, y: (sp.r + 0.5) * TILE, vx: 0, vy: 0, state: Math.random() < prof.ic ? 'to_gate' : 'to_ticket', target: pickTarget(prof.weights), wait: 0, stuckSec: 0, congested: false });
+      const hasIc = Math.random() < prof.ic;
+      passengers.push({
+        id: nextPassengerId++, x: (sp.c + 0.5) * TILE, y: (sp.r + 0.5) * TILE, vx: 0, vy: 0,
+        origin: sp.origin, ticketType: hasIc ? 'ICカード' : '切符要購入',
+        state: hasIc ? 'to_gate' : 'to_ticket', target: pickTarget(prof.weights),
+        wait: 0, stuckSec: 0, congested: false, reason: '移動中'
+      });
+    }
+
+    function updateInspectorUI() {
+      const p = passengers.find(x => x.id === selectedPassengerId);
+      if (!p) {
+        inspectorText.textContent = '乗客をタップ/クリックすると目的地・切符状況・滞留原因を表示します';
+        return;
+      }
+      const stateLabel = p.state === 'to_ticket' ? '券売機待ち/移動' : (p.state === 'to_gate' ? '改札入場待ち/移動' : (p.state === 'to_exit' ? '退場改札/出入口へ' : 'ホームへ移動'));
+      const cls = p.congested ? 'bad' : (p.wait > 0 ? '' : 'ok');
+      inspectorText.innerHTML = `#${p.id}｜湧き:${p.origin}｜目的地:<b>${TARGET_LABEL[p.target]}</b>｜${p.ticketType}｜${stateLabel}｜<span class="inspector-reason ${cls}">原因:${p.reason} (${p.stuckSec.toFixed(1)}s)</span>`;
     }
 
     function stepSim(dt) {
@@ -443,9 +503,9 @@ function spawnPassenger() {
       for (let i = passengers.length - 1; i >= 0; i--) {
         const p = passengers[i];
         if (p.state === 'to_ticket') needTicketCount++;
-        if (p.wait > 0) { p.wait -= dt * timeScale; continue; }
+        if (p.wait > 0) { p.wait -= dt * timeScale; p.reason = p.state === 'to_ticket' ? '券売機操作中' : '改札通過中'; continue; }
         const c = Math.floor(p.x / TILE), r = Math.floor(p.y / TILE);
-        let goalPred = null, allowed = [1, 2], dirMode = null;
+        let goalPred = null, allowed = [1, 2], dirMode = null, noRouteReason = '経路なし';
 
         if (p.target === 'north_exit' || p.target === 'south_exit') {
           const exList = mapData.exits.filter(e => e.kind === p.target);
@@ -453,18 +513,21 @@ function spawnPassenger() {
             allowed = [1]; const ms = mapData.machines;
             if (!ms.length) p.state = 'to_exit';
             else if (ms.some(m => Math.hypot(m.x - c, m.y - r) <= 1.2)) { p.wait = 1.2; p.state = 'to_exit'; }
-            else goalPred = (nc, nr) => ms.some(m => m.x === nc && m.y === nr);
+            else { goalPred = (nc, nr) => ms.some(m => m.x === nc && m.y === nr); noRouteReason = '券売機へ到達不可'; }
           }
           if (p.state !== 'to_ticket') {
             if (mapData.tiles[idx(c, r)] === 2) {
               allowed = [1, 2]; dirMode = 'out';
               const gKey = `${c},${r}`;
               if (canPassGate(c, r, 'out') && !gateCooldown.get(gKey)) { gateCooldown.set(gKey, 0.55); p.wait = 0.45; }
-              else goalPred = (nc, nr) => canPassGate(nc, nr, 'out');
+              else { goalPred = (nc, nr) => canPassGate(nc, nr, 'out'); noRouteReason = '退場可能改札なし/閉鎖'; }
             } else {
               allowed = [1];
-              if (exList.some(e => c >= e.x - 1 && c <= e.x + e.w && r >= e.y - 1 && r <= e.y + e.h)) { passengers.splice(i, 1); processed++; continue; }
-              goalPred = (nc, nr) => exList.some(e => nc >= e.x && nc < e.x + e.w && nr >= e.y && nr < e.y + e.h);
+              if (!exList.length) noRouteReason = '出入口ゲート未配置';
+              else if (exList.some(e => c >= e.x - 1 && c <= e.x + e.w && r >= e.y - 1 && r <= e.y + e.h)) {
+                if (p.id === selectedPassengerId) selectedPassengerId = null;
+                passengers.splice(i, 1); processed++; continue;
+              } else { goalPred = (nc, nr) => exList.some(e => nc >= e.x && nc < e.x + e.w && nr >= e.y && nr < e.y + e.h); noRouteReason = '出入口まで通路断絶'; }
             }
           }
         } else {
@@ -472,7 +535,7 @@ function spawnPassenger() {
             allowed = [1]; const ms = mapData.machines;
             if (!ms.length) p.state = 'to_gate';
             else if (ms.some(m => Math.hypot(m.x - c, m.y - r) <= 1.2)) { p.wait = 1.2; p.state = 'to_gate'; }
-            else goalPred = (nc, nr) => ms.some(m => m.x === nc && m.y === nr);
+            else { goalPred = (nc, nr) => ms.some(m => m.x === nc && m.y === nr); noRouteReason = '券売機へ到達不可'; }
           }
           if (p.state === 'to_gate') {
             allowed = [1, 2]; dirMode = 'in';
@@ -480,18 +543,21 @@ function spawnPassenger() {
             else {
               const gKey = `${c},${r}`;
               if (canPassGate(c, r, 'in') && !gateCooldown.get(gKey)) { gateCooldown.set(gKey, 0.55); p.wait = 0.45; p.state = 'to_platform'; }
-              else goalPred = (nc, nr) => canPassGate(nc, nr, 'in');
+              else { goalPred = (nc, nr) => canPassGate(nc, nr, 'in'); noRouteReason = '入場可能改札なし/逆向き'; }
             }
           }
           if (p.state === 'to_platform') {
             allowed = [2]; const pl = mapData.platforms[p.target] || [];
-            if (pl.some(pt => Math.hypot(pt.x - c, pt.y - r) <= 1.2)) { passengers.splice(i, 1); processed++; continue; }
-            goalPred = (nc, nr) => pl.some(pt => pt.x === nc && pt.y === nr);
+            if (!pl.length) noRouteReason = '目的地ホーム未配置';
+            else if (pl.some(pt => Math.hypot(pt.x - c, pt.y - r) <= 1.2)) {
+              if (p.id === selectedPassengerId) selectedPassengerId = null;
+              passengers.splice(i, 1); processed++; continue;
+            } else { goalPred = (nc, nr) => pl.some(pt => pt.x === nc && pt.y === nr); noRouteReason = 'ホームまで通路断絶'; }
           }
         }
 
         const path = goalPred ? bfsPath(c, r, goalPred, allowed, dirMode) : [];
-        let tx = p.x, ty = p.y;
+        let tx = p.x, ty = p.y, routeBlocked = false;
         if (path.length) {
           let wp = path[Math.min(path.length - 1, 2)];
           for (let k = Math.min(path.length - 1, 3); k >= 0; k--) {
@@ -499,23 +565,30 @@ function spawnPassenger() {
             if (hasLineOfSight(p.x, p.y, (cand.c + 0.5) * TILE, (cand.r + 0.5) * TILE, allowed, dirMode)) { wp = cand; break; }
           }
           tx = (wp.c + 0.5) * TILE; ty = (wp.r + 0.5) * TILE;
-        }
+        } else if (goalPred) { routeBlocked = true; }
+
         const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy) || 1;
         const speed = (staff.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 56) ? 82 : 56) * Math.max(1, timeScale * 0.55);
         p.vx = (dx / dist) * speed; p.vy = (dy / dist) * speed;
 
+        let crowdPush = 0;
         for (let j = 0; j < passengers.length; j++) {
           if (i === j) continue;
           const o = passengers[j], odx = p.x - o.x, ody = p.y - o.y, d = Math.hypot(odx, ody);
-          if (d > 0 && d < 10.75) { const push = (10.75 - d) * 0.35; p.x += (odx / d) * push; p.y += (ody / d) * push; }
+          if (d > 0 && d < 10.2) { const push = (10.2 - d) * 0.3; crowdPush += push; p.x += (odx / d) * push; p.y += (ody / d) * push; }
         }
         const prevX = p.x, prevY = p.y, nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
         const nc = Math.floor(nx / TILE), nr = Math.floor(ny / TILE);
         if (inBounds(nc, nr) && (allowed.includes(mapData.tiles[idx(nc, nr)]) || (dirMode ? canPassGate(nc, nr, dirMode) : isInsideGate(nc, nr)))) { p.x = nx; p.y = ny; }
         else p.x += p.vx * dt * 0.25;
 
-        p.stuckSec = Math.hypot(p.x - prevX, p.y - prevY) < 0.35 ? p.stuckSec + dt : Math.max(0, p.stuckSec - dt * 2);
-        p.congested = p.stuckSec > 0.9;
+        const moved = Math.hypot(p.x - prevX, p.y - prevY);
+        p.stuckSec = moved < 0.3 ? p.stuckSec + dt : Math.max(0, p.stuckSec - dt * 2.2);
+        p.congested = p.stuckSec > 1.2;
+        if (routeBlocked) p.reason = noRouteReason;
+        else if (crowdPush > 1.4 && p.stuckSec > 0.6) p.reason = '人混み・角の衝突';
+        else if (p.congested) p.reason = '待機列/ボトルネック';
+        else p.reason = '順調に移動中';
         if (p.congested) curCongested++;
       }
 
@@ -525,6 +598,7 @@ function spawnPassenger() {
       congEl.textContent = congested; congEl.className = 'hud-value ' + (congested > 22 ? 'danger' : congested > 9 ? 'warn' : '');
       document.getElementById('hudProcessed').textContent = processed;
       document.getElementById('hudTicket').textContent = `${needTicketCount} / ${Math.round(prof.ic * 100)}%`;
+      updateInspectorUI();
     }
 
     function draw() {
@@ -536,7 +610,7 @@ function spawnPassenger() {
       }
       for (const [k, list] of Object.entries(mapData.platforms)) for (const p of list) {
         ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE);
-        ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(TARGET_LABEL[k], p.x * TILE + 1, p.y * TILE + 13);
+        ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(TARGET_LABEL[k].slice(0, 2), p.x * TILE + 2, p.y * TILE + 13);
       }
       for (const e of mapData.exits) {
         ctx.fillStyle = '#74c0fc'; ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
@@ -561,6 +635,10 @@ function spawnPassenger() {
       for (const p of passengers) {
         ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2);
         ctx.fillStyle = p.congested ? '#ff6b6b' : (p.state === 'to_ticket' ? '#fcc419' : '#eef2f7'); ctx.fill();
+        if (p.id === selectedPassengerId) {
+          ctx.beginPath(); ctx.arc(p.x, p.y, 8.2, 0, Math.PI * 2);
+          ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 2.2; ctx.stroke();
+        }
       }
     }
 
@@ -572,7 +650,6 @@ function spawnPassenger() {
       else if (edTool === 'platform') draft = { kind: 'platform', x: c, y: r, w: 1, h: 1, target: document.getElementById('termTarget').value, valid: false, reason: '' };
       evaluateDraft();
     }
-
     function applyEditorAt(x, y) {
       const c = Math.max(0, Math.min(COLS - 1, Math.floor(x / TILE))), r = Math.max(0, Math.min(ROWS - 1, Math.floor(y / TILE)));
       if (edTool === 'outside') mapData.tiles[idx(c, r)] = 1;
@@ -586,22 +663,12 @@ function spawnPassenger() {
         for (const k of Object.keys(mapData.platforms)) mapData.platforms[k] = mapData.platforms[k].filter(p => !(p.x === c && p.y === r));
       } else beginDraftAt(c, r);
     }
-
-    function nudgeDraft(dc, dr) {
-      if (!draft) return;
-      draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x + dc)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y + dr));
-      evaluateDraft(); draw();
-    }
+    function nudgeDraft(dc, dr) { if (!draft) return; draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x + dc)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y + dr)); evaluateDraft(); draw(); }
     document.getElementById('btnNudgeL').addEventListener('click', () => nudgeDraft(-1, 0));
     document.getElementById('btnNudgeR').addEventListener('click', () => nudgeDraft(1, 0));
     document.getElementById('btnNudgeU').addEventListener('click', () => nudgeDraft(0, -1));
     document.getElementById('btnNudgeD').addEventListener('click', () => nudgeDraft(0, 1));
-    document.getElementById('btnRotate').addEventListener('click', () => {
-      if (!draft) return;
-      const w = draft.w; draft.w = draft.h; draft.h = w;
-      draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y));
-      evaluateDraft(); draw();
-    });
+    document.getElementById('btnRotate').addEventListener('click', () => { if (!draft) return; const w = draft.w; draft.w = draft.h; draft.h = w; draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y)); evaluateDraft(); draw(); });
     document.getElementById('btnConfirmDraft').addEventListener('click', () => {
       if (!draft || !draft.valid) return;
       if (draft.kind === 'gate2') mapData.gates.push({ x: draft.x, y: draft.y, w: draft.w, h: draft.h, flow: draft.flow });
@@ -612,12 +679,18 @@ function spawnPassenger() {
       statusHint.textContent = `${draft.reason} を確定しました`; draft = null; evaluateDraft(); draw();
     });
     document.getElementById('btnCancelDraft').addEventListener('click', () => { draft = null; evaluateDraft(); draw(); });
+    document.getElementById('btnClearInspect').addEventListener('click', () => { selectedPassengerId = null; updateInspectorUI(); draw(); });
 
     function getPt(e) { const rect = cv.getBoundingClientRect(); return { x: (e.clientX - rect.left) * (cv.width / rect.width), y: (e.clientY - rect.top) * (cv.height / rect.height) }; }
     cv.addEventListener('pointerdown', e => {
       if (activePointerId !== null) return; activePointerId = e.pointerId; cv.setPointerCapture(e.pointerId);
       const pt = getPt(e);
       if (editorMode) { applyEditorAt(pt.x, pt.y); draw(); return; }
+      if (playTool === 'inspect') {
+        let best = null, bestD = 18;
+        for (const p of passengers) { const d = Math.hypot(p.x - pt.x, p.y - pt.y); if (d < bestD) { best = p; bestD = d; } }
+        selectedPassengerId = best ? best.id : null; updateInspectorUI(); draw(); return;
+      }
       if (playTool === 'staff') staff.push({ x: pt.x, y: pt.y });
       else staff = staff.filter(s => Math.hypot(s.x - pt.x, s.y - pt.y) > 18);
       draw();
@@ -641,8 +714,8 @@ function spawnPassenger() {
       document.querySelectorAll('.editor-only').forEach(el => el.classList.toggle('open', editorMode));
       statusHint.textContent = editorMode ? '編集ON：設備は仮置き→微調整/回転→確定' : '通常プレイ中';
     });
-    document.getElementById('btnReset').addEventListener('click', () => { minutes = 270; processed = 0; passengers = []; gateCooldown.clear(); draw(); });
-    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.3一時保存しました'; });
+    document.getElementById('btnReset').addEventListener('click', () => { minutes = 270; processed = 0; passengers = []; selectedPassengerId = null; gateCooldown.clear(); updateInspectorUI(); draw(); });
+    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.4一時保存しました'; });
     document.getElementById('btnClearLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.removeItem(STORAGE_PREFIX + activeStageId); mapData = buildPresetMap(activeStageId); draw(); });
     document.getElementById('btnExport').addEventListener('click', () => { jsonBox.value = JSON.stringify(mapData, null, 2); });
     document.getElementById('btnImport').addEventListener('click', () => { try { const d = JSON.parse(jsonBox.value); if (d && Array.isArray(d.tiles) && Array.isArray(d.gates)) { mapData = d; draw(); } } catch (_) {} });
