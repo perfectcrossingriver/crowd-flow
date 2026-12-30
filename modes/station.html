@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>station crowd v2.6 | CROWD FLOW</title>
+  <title>station crowd v2.6.1 | CROWD FLOW</title>
   <style>
     :root {
       --bg-dark: #11141a; --bg-panel: #181e28; --bg-card: #202836;
@@ -101,7 +101,7 @@
   <header>
     <div class="header-left">
       <a href="../index.html" class="back-link">← TOP</a>
-      <div class="title-wrap"><h1>station crowd v2.6</h1><span class="stage-badge" id="stageBadge">ステージ選択</span></div>
+      <div class="title-wrap"><h1>station crowd v2.6.1</h1><span class="stage-badge" id="stageBadge">ステージ選択</span></div>
     </div>
     <div class="header-controls" id="playHeaderControls" style="display:none;">
       <button id="btnStageList">ステージ一覧</button>
@@ -175,7 +175,7 @@
   </div>
   <script>
     const COLS = 40, ROWS = 25, TILE = 20;
-    const STORAGE_PREFIX = 'crowd_flow_station_v2_6_';
+    const STORAGE_PREFIX = 'crowd_flow_station_v2_6_1_';
     const TARGETS = ['up_platform', 'down_platform', 'north_exit', 'south_exit'];
     const TARGET_LABEL = { up_platform: '上りホーム', down_platform: '下りホーム', north_exit: '北口', south_exit: '南口' };
     const FLOW_LABEL = { both: '双方向', in: '入場', out: '退場' };
@@ -183,13 +183,13 @@
       { id: 'morning-gate', name: 'morning-gate', desc: '朝の改札ラッシュ。北口/南口から湧き、上りホームへ集中します。' },
       { id: 'stair-cross',  name: 'stair-cross',  desc: '乗換コンコース交差。上下導線と出場客のバランスが鍵です。' },
       { id: 'last-train',   name: 'last-train',   desc: '終電・逆流混在。ホーム発→出入口向きの帰宅客も出現します。' },
-      { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ（検証用）。2マス改札・可変幅出入口・看板を配置済み。' }
+      { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ（v2.6.1修正済）。境界跨ぎ改札・可変幅出入口を配置済み。' }
     ];
     const FALLBACK_MAPS = {
       'morning-gate': { id: 'morning-gate', name: 'morning-gate（朝の改札ラッシュ）', outsideRows: [6, 18], insideCols: [21, 38], machines: [{ x: 6, y: 10 }], gates: [{ x: 20, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 8, y: 5, w: 3, h: 1, orient: 'h' }, { kind: 'south_exit', x: 8, y: 19, w: 3, h: 1, orient: 'h' }], signs: [{ x: 26, y: 9, target: 'up_platform' }, { x: 26, y: 15, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 8 }], down_platform: [{ x: 38, y: 16 }] } },
       'stair-cross': { id: 'stair-cross', name: 'stair-cross（乗換交差）', outsideRows: [5, 19], insideCols: [18, 38], machines: [{ x: 5, y: 12 }], gates: [{ x: 17, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 8, y: 4, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 8, y: 20, w: 4, h: 1, orient: 'h' }], signs: [{ x: 24, y: 7, target: 'up_platform' }, { x: 24, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } },
       'last-train': { id: 'last-train', name: 'last-train（終電・逆流）', outsideRows: [8, 16], insideCols: [22, 38], machines: [{ x: 5, y: 12 }], gates: [{ x: 21, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 7, w: 2, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 17, w: 2, h: 1, orient: 'h' }], signs: [{ x: 28, y: 10, target: 'north_exit' }, { x: 28, y: 14, target: 'south_exit' }], platforms: { up_platform: [{ x: 38, y: 9 }], down_platform: [{ x: 38, y: 15 }] } },
-      'kasai-custom': { id: 'kasai-custom', name: 'kasai-custom（葛西駅モチーフ・検証用）', outsideRows: [4, 20], insideCols: [20, 38], machines: [{ x: 5, y: 9 }, { x: 5, y: 15 }], gates: [{ x: 19, y: 9, w: 1, h: 2, flow: 'in' }, { x: 19, y: 14, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 3, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 21, w: 4, h: 1, orient: 'h' }], signs: [{ x: 26, y: 7, target: 'up_platform' }, { x: 26, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } }
+      'kasai-custom': { id: 'kasai-custom', name: 'kasai-custom（葛西駅モチーフ・v2.6.1）', outsideRows: [4, 20], insideCols: [20, 38], machines: [{ x: 5, y: 9 }, { x: 5, y: 15 }], gates: [{ x: 19, y: 10, w: 2, h: 1, flow: 'in' }, { x: 19, y: 15, w: 2, h: 1, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 3, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 21, w: 4, h: 1, orient: 'h' }], signs: [{ x: 26, y: 7, target: 'up_platform' }, { x: 26, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } }
     };
 function buildPresetMap(stageId) {
       const fb = FALLBACK_MAPS[stageId] || FALLBACK_MAPS['morning-gate'];
@@ -217,11 +217,15 @@ function buildPresetMap(stageId) {
     const idx = (c, r) => r * COLS + c, inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
     function getGateAt(c, r) { return mapData.gates.find(g => c >= g.x && c < g.x + g.w && r >= g.y && r < g.y + g.h) || null; }
     function isInsideGate(c, r) { return Boolean(getGateAt(c, r)); }
-    function validateGateDraft(d) {
-      const cells = []; for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) cells.push([x, y]);
-      if (!cells.every(([x, y]) => inBounds(x, y))) return { ok: false, reason: '画面外には置けません' };
+    function getGateKey(g) { return `${g.x},${g.y},${g.w},${g.h}`; }
+    function isGateValidBoundary(g) {
+      const cells = []; for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) cells.push([x, y]);
+      if (!cells.every(([x, y]) => inBounds(x, y))) return false;
       const types = cells.map(([x, y]) => mapData.tiles[idx(x, y)]);
-      return (types.filter(t => t === 1).length === 1 && types.filter(t => t === 2).length === 1)
+      return types.filter(t => t === 1).length === 1 && types.filter(t => t === 2).length === 1;
+    }
+    function validateGateDraft(d) {
+      return isGateValidBoundary(d)
         ? { ok: true, reason: `改札(${FLOW_LABEL[d.flow]}) 設置可能` }
         : { ok: false, reason: '改札外と改札内に1マスずつ跨ぐ位置にしてください' };
     }
@@ -245,7 +249,7 @@ function buildPresetMap(stageId) {
     function renderStageCards() {
       stageSelectView.innerHTML = STAGE_CATALOG.map(st => {
         const saved = Boolean(localStorage.getItem(STORAGE_PREFIX + st.id));
-        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.6保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
+        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.6.1保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
       }).join('');
     }
     window.navigateToStage = (stageId, push = true) => { if (!FALLBACK_MAPS[stageId]) return; if (push) { const url = new URL(location.href); url.searchParams.set('stage', stageId); history.pushState({ stage: stageId }, '', url.toString()); } enterPlayMode(stageId); };
@@ -257,9 +261,10 @@ function buildPresetMap(stageId) {
       stageSelectView.style.display = 'none'; playView.classList.add('active'); playHeaderControls.style.display = 'flex';
       let loaded = null;
       try { const res = await fetch(`./station/maps/${stageId}.json`, { cache: 'no-store' }); if (res.ok) { loaded = await res.json(); statusHint.textContent = `maps/${stageId}.json を読込`; } } catch (_) {}
-      if (!loaded) { try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.6)から読込'; } } catch (_) {} }
+      if (!loaded) { try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.6.1)から読込'; } } catch (_) {} }
       mapData = (loaded && Array.isArray(loaded.tiles) && Array.isArray(loaded.gates)) ? loaded : buildPresetMap(stageId);
-      if (!loaded) statusHint.textContent = '内蔵フォールバックで起動';
+      const invalidGates = mapData.gates.filter(g => !isGateValidBoundary(g)).length;
+      statusHint.textContent = invalidGates ? `警告: 境界未跨ぎ改札 ${invalidGates}件` : (loaded ? `maps/${stageId}.json を読込` : '内蔵フォールバック(v2.6.1)で起動');
       badge.textContent = mapData.name || stageId; minutes = 270; spawnAcc = 0; processed = 0; congested = 0; nextPassengerId = 1; passengers = []; staff = []; gateCooldown.clear(); gateState.clear(); updateInspectorUI(); draw();
     }
     function getScheduleProfile(min) {
@@ -274,33 +279,29 @@ function buildPresetMap(stageId) {
       return base;
     }
     function pickTarget(weights) { const r = Math.random(); let acc = 0; for (let i = 0; i < TARGETS.length; i++) { acc += weights[i]; if (r <= acc) return TARGETS[i]; } return 'north_exit'; }
-    function getGateKey(g) { return `${g.x},${g.y},${g.w},${g.h}`; }
-    function canPassGate(c, r, dirMode) {
-      const g = getGateAt(c, r); if (!g) return false;
-      const flow = g.flow || 'both';
-      if (flow !== 'both') return flow === dirMode;
-      const st = gateState.get(getGateKey(g));
-      if (st && st.lockUntil > 0 && st.dir && st.dir !== dirMode) return false;
-      return true;
-    }
-    function markGatePass(c, r, dirMode) {
-      const g = getGateAt(c, r); if (!g) return;
-      const key = getGateKey(g);
-      gateCooldown.set(key, 0.42);
-      gateState.set(key, { dir: dirMode, lockUntil: (g.flow || 'both') === 'both' ? 1.15 : 0.4, flash: 0.45 });
-    }
-    function getQueueSlot(c, r, dirMode, pId) {
-      const stepC = dirMode === 'in' ? -1 : 1;
-      for (let k = 1; k <= 3; k++) {
-        const qc = c + stepC * k, qr = r;
-        if (!inBounds(qc, qr)) break;
-        const t = mapData.tiles[idx(qc, qr)];
-        if ((dirMode === 'in' && t !== 1) || (dirMode === 'out' && t !== 2)) break;
-        const qx = (qc + 0.5) * TILE, qy = (qr + 0.5) * TILE;
-        const taken = passengers.some(o => o.id !== pId && Math.hypot(o.x - qx, o.y - qy) < 9.5);
-        if (!taken) return { x: qx, y: qy };
+    function canTraverseGateForPath(c, r, dirMode) { const g = getGateAt(c, r); if (!g) return false; const flow = g.flow || 'both'; return flow === 'both' || flow === dirMode; }
+    function getAdjacentGate(c, r, dirMode) {
+      for (const g of mapData.gates) {
+        const flow = g.flow || 'both';
+        if (flow !== 'both' && flow !== dirMode) continue;
+        if (c >= g.x - 1 && c <= g.x + g.w && r >= g.y - 1 && r <= g.y + g.h) return g;
       }
       return null;
+    }
+    function canEnterGateNow(g, dirMode) {
+      if (!g) return false; const flow = g.flow || 'both';
+      if (flow !== 'both' && flow !== dirMode) return false;
+      const st = gateState.get(getGateKey(g));
+      return !(st && st.lockUntil > 0 && st.dir && st.dir !== dirMode);
+    }
+    function markGatePass(g, dirMode) {
+      const key = getGateKey(g);
+      gateCooldown.set(key, 0.35);
+      gateState.set(key, { dir: dirMode, lockUntil: (g.flow || 'both') === 'both' ? 0.35 : 0.25, flash: 0.45 });
+    }
+    function getExitGoalPred(targetKind) {
+      const exList = mapData.exits.filter(e => e.kind === targetKind);
+      return (nc, nr) => exList.some(e => nc >= e.x - 1 && nc <= e.x + e.w && nr >= e.y - 1 && nr <= e.y + e.h && mapData.tiles[idx(nc, nr)] === 1);
     }
     function canReachOutsideOnly(startC, startR, goalPred) {
       if (mapData.tiles[idx(startC, startR)] !== 1) return false;
@@ -319,7 +320,7 @@ function buildPresetMap(stageId) {
         const [c, r] = q[head++]; if (goalPred(c, r)) { found = idx(c, r); break; }
         for (const [dc, dr] of dirs) {
           const nc = c + dc, nr = r + dr; if (!inBounds(nc, nr)) continue; const ni = idx(nc, nr); if (visited[ni]) continue;
-          const ok = allowedZones.includes(mapData.tiles[ni]) || (dirMode ? canPassGate(nc, nr, dirMode) : isInsideGate(nc, nr));
+          const ok = allowedZones.includes(mapData.tiles[ni]) || (dirMode ? canTraverseGateForPath(nc, nr, dirMode) : isInsideGate(nc, nr));
           if (!ok) continue; visited[ni] = 1; parent[ni] = idx(c, r); q.push([nc, nr]);
         }
       }
@@ -333,7 +334,7 @@ function buildPresetMap(stageId) {
       for (let s = 1; s <= steps; s++) {
         const t = s / steps, c = Math.floor((x0 + (x1 - x0) * t) / TILE), r = Math.floor((y0 + (y1 - y0) * t) / TILE);
         if (!inBounds(c, r)) return false;
-        const ok = allowedZones.includes(mapData.tiles[idx(c, r)]) || (dirMode ? canPassGate(c, r, dirMode) : isInsideGate(c, r));
+        const ok = allowedZones.includes(mapData.tiles[idx(c, r)]) || (dirMode ? canTraverseGateForPath(c, r, dirMode) : isInsideGate(c, r));
         if (!ok) return false;
       }
       return true;
@@ -386,14 +387,14 @@ function getExitSpawnPool() {
         if (p.state === 'to_ticket') needTicketCount++;
         if (p.wait > 0) { p.wait -= dt * timeScale; p.reason = p.state === 'to_ticket' ? '券売機操作中' : '改札通過中'; continue; }
         const c = Math.floor(p.x / TILE), r = Math.floor(p.y / TILE);
-        let goalPred = null, allowed = [1, 2], dirMode = null, noRouteReason = '経路なし', queueTarget = null;
+        let goalPred = null, allowed = [1, 2], dirMode = null, noRouteReason = '経路なし';
         if (p.state === 'pass_through') {
           allowed = [1]; const exList = mapData.exits.filter(e => e.kind === p.target);
-          const goal = (nc, nr) => exList.some(e => nc >= e.x && nc < e.x + e.w && nr >= e.y && nr < e.y + e.h);
+          const goal = getExitGoalPred(p.target);
           if (!exList.length) noRouteReason = '出入口ゲート未配置';
           else if (exList.some(e => c >= e.x - 1 && c <= e.x + e.w && r >= e.y - 1 && r <= e.y + e.h)) { if (p.id === selectedPassengerId) selectedPassengerId = null; passengers.splice(i, 1); processed++; continue; }
-          else if (canReachOutsideOnly(c, r, goal)) { goalPred = goal; noRouteReason = '通り抜け経路なし'; }
-          else p.state = 'to_exit';
+          else if (canReachOutsideOnly(c, r, goal)) goalPred = goal;
+          else noRouteReason = '改札外通路が分断（通り抜け不可）';
         }
         if (p.state !== 'pass_through') {
           if (p.target === 'north_exit' || p.target === 'south_exit') {
@@ -402,10 +403,10 @@ function getExitSpawnPool() {
             if (p.state !== 'to_ticket') {
               if (mapData.tiles[idx(c, r)] === 2) {
                 allowed = [1, 2]; dirMode = 'out';
-                const g = mapData.gates.find(gt => Math.hypot(gt.x - c, gt.y - r) <= 1.6);
-                if (g && canPassGate(g.x, g.y, 'out') && !gateCooldown.get(getGateKey(g))) { markGatePass(g.x, g.y, 'out'); p.wait = 0.42; }
-                else { goalPred = (nc, nr) => canPassGate(nc, nr, 'out'); noRouteReason = '退場可能改札なし/方向切替待ち'; queueTarget = getQueueSlot(c, r, 'out', p.id); }
-              } else { allowed = [1]; if (!exList.length) noRouteReason = '出入口ゲート未配置'; else if (exList.some(e => c >= e.x - 1 && c <= e.x + e.w && r >= e.y - 1 && r <= e.y + e.h)) { if (p.id === selectedPassengerId) selectedPassengerId = null; passengers.splice(i, 1); processed++; continue; } else { goalPred = (nc, nr) => exList.some(e => nc >= e.x && nc < e.x + e.w && nr >= e.y && nr < e.y + e.h); noRouteReason = '出入口まで通路断絶'; } }
+                const g = getAdjacentGate(c, r, 'out');
+                if (g && canEnterGateNow(g, 'out') && !gateCooldown.get(getGateKey(g))) { markGatePass(g, 'out'); p.wait = 0.35; }
+                else { goalPred = (nc, nr) => canTraverseGateForPath(nc, nr, 'out'); noRouteReason = '退場可能改札なし/方向切替待ち'; }
+              } else { allowed = [1]; if (!exList.length) noRouteReason = '出入口ゲート未配置'; else if (exList.some(e => c >= e.x - 1 && c <= e.x + e.w && r >= e.y - 1 && r <= e.y + e.h)) { if (p.id === selectedPassengerId) selectedPassengerId = null; passengers.splice(i, 1); processed++; continue; } else { goalPred = getExitGoalPred(p.target); noRouteReason = '出入口まで通路断絶'; } }
             }
           } else {
             if (p.state === 'to_ticket') { allowed = [1]; const ms = mapData.machines; if (!ms.length) p.state = 'to_gate'; else if (ms.some(m => Math.hypot(m.x - c, m.y - r) <= 1.2)) { p.wait = 1.2; p.state = 'to_gate'; } else { goalPred = (nc, nr) => ms.some(m => m.x === nc && m.y === nr); noRouteReason = '券売機へ到達不可'; } }
@@ -413,34 +414,33 @@ function getExitSpawnPool() {
               allowed = [1, 2]; dirMode = 'in';
               if (mapData.tiles[idx(c, r)] === 2) p.state = 'to_platform';
               else {
-                const g = mapData.gates.find(gt => Math.hypot(gt.x - c, gt.y - r) <= 1.6);
-                if (g && canPassGate(g.x, g.y, 'in') && !gateCooldown.get(getGateKey(g))) { markGatePass(g.x, g.y, 'in'); p.wait = 0.42; p.state = 'to_platform'; }
-                else { goalPred = (nc, nr) => canPassGate(nc, nr, 'in'); noRouteReason = '入場可能改札なし/方向切替待ち'; queueTarget = getQueueSlot(c, r, 'in', p.id); }
+                const g = getAdjacentGate(c, r, 'in');
+                if (g && canEnterGateNow(g, 'in') && !gateCooldown.get(getGateKey(g))) { markGatePass(g, 'in'); p.wait = 0.35; p.state = 'to_platform'; }
+                else { goalPred = (nc, nr) => canTraverseGateForPath(nc, nr, 'in'); noRouteReason = '入場可能改札なし/方向切替待ち'; }
               }
             }
             if (p.state === 'to_platform') { allowed = [2]; const pl = mapData.platforms[p.target] || []; if (!pl.length) noRouteReason = '目的地ホーム未配置'; else if (pl.some(pt => Math.hypot(pt.x - c, pt.y - r) <= 1.2)) { if (p.id === selectedPassengerId) selectedPassengerId = null; passengers.splice(i, 1); processed++; continue; } else { goalPred = (nc, nr) => pl.some(pt => pt.x === nc && pt.y === nr); noRouteReason = 'ホームまで通路断絶'; } }
           }
         }
         const path = goalPred ? bfsPath(c, r, goalPred, allowed, dirMode) : [];
-        let tx = queueTarget ? queueTarget.x : p.x, ty = queueTarget ? queueTarget.y : p.y, routeBlocked = false;
-        if (!queueTarget && path.length) {
+        let tx = p.x, ty = p.y, routeBlocked = false;
+        if (path.length) {
           let wp = path[Math.min(path.length - 1, 2)];
           for (let k = Math.min(path.length - 1, 3); k >= 0; k--) { const cand = path[k]; if (hasLineOfSight(p.x, p.y, (cand.c + 0.5) * TILE, (cand.r + 0.5) * TILE, allowed, dirMode)) { wp = cand; break; } }
           tx = (wp.c + 0.5) * TILE; ty = (wp.r + 0.5) * TILE;
-        } else if (!queueTarget && goalPred) routeBlocked = true;
+        } else if (goalPred || noRouteReason.includes('分断')) routeBlocked = true;
         const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy) || 1;
         const speed = (staff.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 56) ? 84 : 58) * Math.max(1, timeScale * 0.55);
         p.vx = (dx / dist) * speed; p.vy = (dy / dist) * speed;
         let crowdPush = 0;
         for (let j = 0; j < passengers.length; j++) { if (i === j) continue; const o = passengers[j], odx = p.x - o.x, ody = p.y - o.y, d = Math.hypot(odx, ody); if (d > 0 && d < 10.2) { const push = (10.2 - d) * 0.28; crowdPush += push; p.x += (odx / d) * push; p.y += (ody / d) * push; } }
         const prevX = p.x, prevY = p.y, nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, nc = Math.floor(nx / TILE), nr = Math.floor(ny / TILE);
-        if (inBounds(nc, nr) && (allowed.includes(mapData.tiles[idx(nc, nr)]) || (dirMode ? canPassGate(nc, nr, dirMode) : isInsideGate(nc, nr)))) { p.x = nx; p.y = ny; } else p.x += p.vx * dt * 0.25;
+        if (inBounds(nc, nr) && (allowed.includes(mapData.tiles[idx(nc, nr)]) || (dirMode ? canTraverseGateForPath(nc, nr, dirMode) : isInsideGate(nc, nr)))) { p.x = nx; p.y = ny; } else p.x += p.vx * dt * 0.25;
         p.stuckSec = Math.hypot(p.x - prevX, p.y - prevY) < 0.3 ? p.stuckSec + dt : Math.max(0, p.stuckSec - dt * 2.2);
-        p.congested = p.stuckSec > 1.25;
+        p.congested = p.stuckSec > 1.25 || routeBlocked;
         if (routeBlocked) { p.reason = noRouteReason; p.causeCat = 'route'; }
-        else if (queueTarget && p.congested) { p.reason = '改札前整列待ち'; p.causeCat = 'gate'; }
         else if (crowdPush > 1.4 && p.stuckSec > 0.6) { p.reason = '人混み・角の衝突'; p.causeCat = 'crowd'; }
-        else if (p.congested) { p.reason = '待機列/ボトルネック'; p.causeCat = 'gate'; }
+        else if (p.congested) { p.reason = '改札待ち/ボトルネック'; p.causeCat = 'gate'; }
         else { p.reason = '順調に移動中'; p.causeCat = 'none'; }
         if (p.congested) { curCongested++; if (p.causeCat === 'route') routeCnt++; else if (p.causeCat === 'gate') gateCnt++; else crowdCnt++; }
       }
@@ -459,9 +459,10 @@ function getExitSpawnPool() {
       for (const [k, list] of Object.entries(mapData.platforms)) for (const p of list) { ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(TARGET_LABEL[k].slice(0, 2), p.x * TILE + 2, p.y * TILE + 13); }
       for (const e of mapData.exits) { ctx.fillStyle = '#74c0fc'; ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(TARGET_LABEL[e.kind], e.x * TILE + 3, e.y * TILE + 13); }
       for (const g of mapData.gates) {
-        const flow = g.flow || 'both', st = gateState.get(getGateKey(g));
+        const flow = g.flow || 'both', st = gateState.get(getGateKey(g)), okBoundary = isGateValidBoundary(g);
         ctx.fillStyle = st && st.flash > 0 ? '#fff3bf' : (flow === 'in' ? '#69db7c' : flow === 'out' ? '#ff922b' : '#fcc419');
         ctx.fillRect(g.x * TILE, g.y * TILE, g.w * TILE, g.h * TILE);
+        if (!okBoundary) { ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2.5; ctx.strokeRect(g.x * TILE + 1, g.y * TILE + 1, g.w * TILE - 2, g.h * TILE - 2); }
         const arrow = flow === 'in' ? '→' : flow === 'out' ? '←' : (st && st.lockUntil > 0 ? (st.dir === 'in' ? '→' : '←') : '⇄');
         ctx.fillStyle = '#0b111a'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(arrow, g.x * TILE + 3, g.y * TILE + 14);
       }
@@ -472,7 +473,7 @@ function getExitSpawnPool() {
       for (const p of passengers) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2); ctx.fillStyle = p.congested ? '#ff6b6b' : (p.state === 'pass_through' ? '#74c0fc' : (p.state === 'to_ticket' ? '#fcc419' : '#eef2f7')); ctx.fill(); if (p.id === selectedPassengerId) { ctx.beginPath(); ctx.arc(p.x, p.y, 8.2, 0, Math.PI * 2); ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 2.2; ctx.stroke(); } }
     }
 function beginDraftAt(c, r) {
-      if (edTool === 'gate2') draft = { kind: 'gate2', x: c, y: r, w: 1, h: 2, flow: document.getElementById('gateFlow').value, valid: false, reason: '' };
+      if (edTool === 'gate2') draft = { kind: 'gate2', x: c, y: r, w: 2, h: 1, flow: document.getElementById('gateFlow').value, valid: false, reason: '' };
       else if (edTool === 'exit_gate') draft = { kind: 'exit_gate', x: c, y: r, w: Number(document.getElementById('exitLen').value) || 3, h: 1, exitKind: document.getElementById('exitKind').value, valid: false, reason: '' };
       else if (edTool === 'ticket_machine') draft = { kind: 'ticket_machine', x: c, y: r, w: 1, h: 1, valid: false, reason: '' };
       else if (edTool === 'sign') draft = { kind: 'sign', x: c, y: r, w: 1, h: 1, target: document.getElementById('signTarget').value, valid: false, reason: '' };
@@ -521,7 +522,7 @@ function beginDraftAt(c, r) {
     document.getElementById('gateFlow').addEventListener('change', e => { if (draft && draft.kind === 'gate2') { draft.flow = e.target.value; evaluateDraft(); draw(); } });
     document.getElementById('btnEditor').addEventListener('click', () => { editorMode = !editorMode; timeScale = 0; draft = null; evaluateDraft(); document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b.dataset.scale === '0')); document.querySelectorAll('.editor-only').forEach(el => el.classList.toggle('open', editorMode)); statusHint.textContent = editorMode ? '編集ON：設備は仮置き→微調整/回転→確定' : '通常プレイ中'; });
     document.getElementById('btnReset').addEventListener('click', () => { minutes = 270; processed = 0; passengers = []; selectedPassengerId = null; gateCooldown.clear(); gateState.clear(); updateInspectorUI(); draw(); });
-    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.6一時保存しました'; });
+    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.6.1一時保存しました'; });
     document.getElementById('btnClearLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.removeItem(STORAGE_PREFIX + activeStageId); mapData = buildPresetMap(activeStageId); draw(); });
     document.getElementById('btnExport').addEventListener('click', () => { jsonBox.value = JSON.stringify(mapData, null, 2); });
     document.getElementById('btnImport').addEventListener('click', () => { try { const d = JSON.parse(jsonBox.value); if (d && Array.isArray(d.tiles) && Array.isArray(d.gates)) { mapData = d; draw(); } } catch (_) {} });
