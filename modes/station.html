@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>station crowd v2.6.2 | CROWD FLOW</title>
+  <title>station crowd v2.7 | CROWD FLOW</title>
   <style>
     :root {
       --bg-dark: #11141a; --bg-panel: #181e28; --bg-card: #202836;
@@ -62,7 +62,7 @@
     main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 8px; }
     .panel {
       width: 100%; max-width: 980px; background: var(--bg-panel); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+      border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
     }
     .reason-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .badge-chip {
@@ -74,12 +74,24 @@
     .badge-chip.crowd { border-color: rgba(77, 171, 247, 0.55); color: var(--accent); }
     .inspector-box {
       background: #121822; border: 1px solid var(--border); border-radius: 8px;
-      padding: 7px 10px; font-size: 0.78rem; color: var(--text-main);
+      padding: 6px 10px; font-size: 0.78rem; color: var(--text-main);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     }
     .inspector-reason { color: var(--warn); font-weight: 700; }
     .inspector-reason.bad { color: var(--danger); }
     .inspector-reason.ok { color: var(--ok); }
+    .canvas-wrap {
+      width: 100%; max-width: 980px; border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; touch-action: none; background: #10141c; position: relative;
+    }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; cursor: crosshair; touch-action: none; }
+    .bottom-dock {
+      width: 100%; max-width: 980px; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+      position: sticky; bottom: 6px; z-index: 20;
+    }
+    .zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .zoom-label { font-size: 0.76rem; color: var(--text-sub); min-width: 48px; text-align: center; }
     .draft-bar {
       background: #141b26; border: 1px dashed var(--accent); border-radius: 8px;
       padding: 6px 10px; display: none; flex-wrap: wrap; align-items: center; gap: 6px;
@@ -87,8 +99,6 @@
     .draft-bar.open { display: flex; }
     .draft-bar.invalid { border-color: var(--danger); }
     .hint { font-size: 0.74rem; color: var(--text-sub); }
-    .canvas-wrap { width: 100%; max-width: 980px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; touch-action: none; background: #10141c; }
-    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; cursor: crosshair; touch-action: none; }
     textarea {
       width: 100%; min-height: 76px; background: #0e1219; color: #dbe7f5;
       border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-family: monospace; font-size: 0.72rem;
@@ -101,7 +111,7 @@
   <header>
     <div class="header-left">
       <a href="../index.html" class="back-link">← TOP</a>
-      <div class="title-wrap"><h1>station crowd v2.6.2</h1><span class="stage-badge" id="stageBadge">ステージ選択</span></div>
+      <div class="title-wrap"><h1>station crowd v2.7</h1><span class="stage-badge" id="stageBadge">ステージ選択</span></div>
     </div>
     <div class="header-controls" id="playHeaderControls" style="display:none;">
       <button id="btnStageList">ステージ一覧</button>
@@ -122,6 +132,27 @@
     </section>
     <main>
       <div class="panel">
+        <div class="reason-badges">
+          <span class="badge-chip route" id="badgeRoute">経路断絶: 0</span>
+          <span class="badge-chip gate" id="badgeGate">改札向き/待ち: 0</span>
+          <span class="badge-chip crowd" id="badgeCrowd">人混み/衝突: 0</span>
+          <span class="hint" id="statusHint" style="margin-left:auto;">JSONマップ読込中...</span>
+        </div>
+        <div class="inspector-box" id="inspectorBox">
+          <span id="inspectorText">乗客をタップ/クリックすると目的地・切符状況・滞留原因を表示します</span>
+          <button id="btnClearInspect" style="padding:3px 7px;font-size:0.72rem;">選択解除</button>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="cv" width="800" height="500"></canvas></div>
+      <div class="bottom-dock">
+        <div class="zoom-bar">
+          <button id="btnZoomOut">－</button>
+          <span class="zoom-label" id="zoomLabel">100%</span>
+          <button id="btnZoomIn">＋</button>
+          <button id="btnZoomReset">リセット</button>
+          <button class="play-tool" data-tool="pan">マップ移動</button>
+          <span class="hint">2本指ピンチで拡大縮小可</span>
+        </div>
         <div class="tool-row">
           <button class="play-tool active" data-tool="inspect">乗客確認</button>
           <button class="play-tool" data-tool="staff">案内スタッフ</button>
@@ -133,16 +164,18 @@
             <option value="0.15">通り抜け: 15%</option>
             <option value="0.3">通り抜け: 30%</option>
           </select>
-          <span class="hint" id="statusHint">JSONマップ読込中...</span>
-        </div>
-        <div class="reason-badges">
-          <span class="badge-chip route" id="badgeRoute">経路断絶: 0</span>
-          <span class="badge-chip gate" id="badgeGate">改札向き/待ち: 0</span>
-          <span class="badge-chip crowd" id="badgeCrowd">人混み/衝突: 0</span>
-        </div>
-        <div class="inspector-box" id="inspectorBox">
-          <span id="inspectorText">乗客をタップ/クリックすると目的地・切符状況・滞留原因を表示します</span>
-          <button id="btnClearInspect" style="padding:3px 7px;font-size:0.72rem;">選択解除</button>
+          <select id="queueMaxSlots" title="改札前整列スロットの人数上限">
+            <option value="3">整列上限: 3人</option>
+            <option value="5" selected>整列上限: 5人</option>
+            <option value="7">整列上限: 7人</option>
+            <option value="9">整列上限: 9人</option>
+          </select>
+          <select id="detourThreshold" title="反対側待機列を見て別改札へ迂回するしきい値">
+            <option value="2">迂回閾値: 2人</option>
+            <option value="3" selected>迂回閾値: 3人</option>
+            <option value="5">迂回閾値: 5人</option>
+            <option value="8">迂回閾値: 8人</option>
+          </select>
         </div>
         <div class="tool-row editor-only" id="editorTools">
           <button class="ed-tool active" data-ed="outside">改札外通路(塗)</button>
@@ -170,12 +203,11 @@
         </div>
         <textarea class="editor-only" id="jsonBox" placeholder="maps/<stage>.json に貼り付けできるJSON"></textarea>
       </div>
-      <div class="canvas-wrap"><canvas id="cv" width="800" height="500"></canvas></div>
     </main>
   </div>
   <script>
     const COLS = 40, ROWS = 25, TILE = 20;
-    const STORAGE_PREFIX = 'crowd_flow_station_v2_6_2_';
+    const STORAGE_PREFIX = 'crowd_flow_station_v2_7_';
     const TARGETS = ['up_platform', 'down_platform', 'north_exit', 'south_exit'];
     const TARGET_LABEL = { up_platform: '上りホーム', down_platform: '下りホーム', north_exit: '北口', south_exit: '南口' };
     const FLOW_LABEL = { both: '双方向', in: '入場', out: '退場' };
@@ -183,13 +215,13 @@
       { id: 'morning-gate', name: 'morning-gate', desc: '朝の改札ラッシュ。北口/南口から湧き、上りホームへ集中します。' },
       { id: 'stair-cross',  name: 'stair-cross',  desc: '乗換コンコース交差。上下導線と出場客のバランスが鍵です。' },
       { id: 'last-train',   name: 'last-train',   desc: '終電・逆流混在。ホーム発→出入口向きの帰宅客も出現します。' },
-      { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ（v2.6.2）。境界跨ぎ改札・整列スロット・迂回対応。' }
+      { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ（v2.7）。ピンチズーム・下段ドック・整列/迂回対応。' }
     ];
     const FALLBACK_MAPS = {
       'morning-gate': { id: 'morning-gate', name: 'morning-gate（朝の改札ラッシュ）', outsideRows: [6, 18], insideCols: [21, 38], machines: [{ x: 6, y: 10 }], gates: [{ x: 20, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 8, y: 5, w: 3, h: 1, orient: 'h' }, { kind: 'south_exit', x: 8, y: 19, w: 3, h: 1, orient: 'h' }], signs: [{ x: 26, y: 9, target: 'up_platform' }, { x: 26, y: 15, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 8 }], down_platform: [{ x: 38, y: 16 }] } },
       'stair-cross': { id: 'stair-cross', name: 'stair-cross（乗換交差）', outsideRows: [5, 19], insideCols: [18, 38], machines: [{ x: 5, y: 12 }], gates: [{ x: 17, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 8, y: 4, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 8, y: 20, w: 4, h: 1, orient: 'h' }], signs: [{ x: 24, y: 7, target: 'up_platform' }, { x: 24, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } },
       'last-train': { id: 'last-train', name: 'last-train（終電・逆流）', outsideRows: [8, 16], insideCols: [22, 38], machines: [{ x: 5, y: 12 }], gates: [{ x: 21, y: 11, w: 1, h: 2, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 7, w: 2, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 17, w: 2, h: 1, orient: 'h' }], signs: [{ x: 28, y: 10, target: 'north_exit' }, { x: 28, y: 14, target: 'south_exit' }], platforms: { up_platform: [{ x: 38, y: 9 }], down_platform: [{ x: 38, y: 15 }] } },
-      'kasai-custom': { id: 'kasai-custom', name: 'kasai-custom（葛西駅モチーフ・v2.6.2）', outsideRows: [4, 20], insideCols: [20, 38], machines: [{ x: 5, y: 9 }, { x: 5, y: 15 }], gates: [{ x: 19, y: 10, w: 2, h: 1, flow: 'in' }, { x: 19, y: 15, w: 2, h: 1, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 3, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 21, w: 4, h: 1, orient: 'h' }], signs: [{ x: 26, y: 7, target: 'up_platform' }, { x: 26, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } }
+      'kasai-custom': { id: 'kasai-custom', name: 'kasai-custom（葛西駅モチーフ・v2.7）', outsideRows: [4, 20], insideCols: [20, 38], machines: [{ x: 5, y: 9 }, { x: 5, y: 15 }], gates: [{ x: 19, y: 10, w: 2, h: 1, flow: 'in' }, { x: 19, y: 15, w: 2, h: 1, flow: 'both' }], exits: [{ kind: 'north_exit', x: 9, y: 3, w: 4, h: 1, orient: 'h' }, { kind: 'south_exit', x: 9, y: 21, w: 4, h: 1, orient: 'h' }], signs: [{ x: 26, y: 7, target: 'up_platform' }, { x: 26, y: 17, target: 'down_platform' }], platforms: { up_platform: [{ x: 38, y: 6 }], down_platform: [{ x: 38, y: 18 }] } }
     };
 function buildPresetMap(stageId) {
       const fb = FALLBACK_MAPS[stageId] || FALLBACK_MAPS['morning-gate'];
@@ -210,10 +242,12 @@ function buildPresetMap(stageId) {
     const stageSelectView = document.getElementById('stageSelectView'), playView = document.getElementById('playView'), playHeaderControls = document.getElementById('playHeaderControls');
     const badge = document.getElementById('stageBadge'), statusHint = document.getElementById('statusHint'), inspectorText = document.getElementById('inspectorText');
     const jsonBox = document.getElementById('jsonBox'), draftBar = document.getElementById('draftBar'), draftReason = document.getElementById('draftReason'), btnConfirmDraft = document.getElementById('btnConfirmDraft');
-    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), zoomLabel = document.getElementById('zoomLabel');
     let activeStageId = null, mapData = buildPresetMap('morning-gate'), timeScale = 0, minutes = 270, spawnAcc = 0, processed = 0, congested = 0, nextPassengerId = 1;
-    let editorMode = false, playTool = 'inspect', edTool = 'outside', activePointerId = null, draft = null, selectedPassengerId = null;
-    let passengers = [], staff = [], gateCooldown = new Map(), gateState = new Map(), passThroughOverride = 'auto';
+    let editorMode = false, playTool = 'inspect', edTool = 'outside', draft = null, selectedPassengerId = null;
+    let passengers = [], staff = [], gateCooldown = new Map(), gateState = new Map(), passThroughOverride = 'auto', queueMaxSlots = 5, detourThreshold = 3;
+    let zoom = 1.0, panX = 0, panY = 0, panStart = null;
+    const pointers = new Map(); let pinchStartDist = 0, pinchStartZoom = 1.0;
     const idx = (c, r) => r * COLS + c, inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
     function getGateAt(c, r) { return mapData.gates.find(g => c >= g.x && c < g.x + g.w && r >= g.y && r < g.y + g.h) || null; }
     function isInsideGate(c, r) { return Boolean(getGateAt(c, r)); }
@@ -224,11 +258,7 @@ function buildPresetMap(stageId) {
       const types = cells.map(([x, y]) => mapData.tiles[idx(x, y)]);
       return types.filter(t => t === 1).length === 1 && types.filter(t => t === 2).length === 1;
     }
-    function validateGateDraft(d) {
-      return isGateValidBoundary(d)
-        ? { ok: true, reason: `改札(${FLOW_LABEL[d.flow]}) 設置可能` }
-        : { ok: false, reason: '改札外と改札内に1マスずつ跨ぐ位置にしてください' };
-    }
+    function validateGateDraft(d) { return isGateValidBoundary(d) ? { ok: true, reason: `改札(${FLOW_LABEL[d.flow]}) 設置可能` } : { ok: false, reason: '改札外と改札内に1マスずつ跨ぐ位置にしてください' }; }
     function validateExitDraft(d) {
       const cells = []; for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) cells.push([x, y]);
       if (!cells.every(([x, y]) => inBounds(x, y) && mapData.tiles[idx(x, y)] === 0)) return { ok: false, reason: '出入口は壁(外周)マスに配置してください' };
@@ -249,22 +279,22 @@ function buildPresetMap(stageId) {
     function renderStageCards() {
       stageSelectView.innerHTML = STAGE_CATALOG.map(st => {
         const saved = Boolean(localStorage.getItem(STORAGE_PREFIX + st.id));
-        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.6.2保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
+        return `<article class="stage-card"><div><h2>${st.name}</h2><p>${st.desc}</p></div><div><div class="stage-meta">保存状態: ${saved ? 'v2.7保存あり' : 'JSON/初期プリセット'}</div><button class="primary" style="margin-top:8px;width:100%;" onclick="navigateToStage('${st.id}')">このステージを開く</button></div></article>`;
       }).join('');
     }
     window.navigateToStage = (stageId, push = true) => { if (!FALLBACK_MAPS[stageId]) return; if (push) { const url = new URL(location.href); url.searchParams.set('stage', stageId); history.pushState({ stage: stageId }, '', url.toString()); } enterPlayMode(stageId); };
     function showStageSelect() { activeStageId = null; timeScale = 0; editorMode = false; draft = null; selectedPassengerId = null; evaluateDraft(); playView.classList.remove('active'); playHeaderControls.style.display = 'none'; stageSelectView.style.display = 'grid'; badge.textContent = 'ステージ選択（2段目）'; renderStageCards(); }
     async function enterPlayMode(stageId) {
-      activeStageId = stageId; timeScale = 0; editorMode = false; draft = null; selectedPassengerId = null; evaluateDraft();
+      activeStageId = stageId; timeScale = 0; editorMode = false; draft = null; selectedPassengerId = null; zoom = 1.0; panX = 0; panY = 0; zoomLabel.textContent = '100%'; evaluateDraft();
       document.querySelectorAll('.editor-only').forEach(el => el.classList.remove('open'));
       document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b.dataset.scale === '0'));
       stageSelectView.style.display = 'none'; playView.classList.add('active'); playHeaderControls.style.display = 'flex';
       let loaded = null;
       try { const res = await fetch(`./station/maps/${stageId}.json`, { cache: 'no-store' }); if (res.ok) { loaded = await res.json(); statusHint.textContent = `maps/${stageId}.json を読込`; } } catch (_) {}
-      if (!loaded) { try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.6.2)から読込'; } } catch (_) {} }
+      if (!loaded) { try { const saved = localStorage.getItem(STORAGE_PREFIX + stageId); if (saved) { loaded = JSON.parse(saved); statusHint.textContent = 'localStorage(v2.7)から読込'; } } catch (_) {} }
       mapData = (loaded && Array.isArray(loaded.tiles) && Array.isArray(loaded.gates)) ? loaded : buildPresetMap(stageId);
       const invalidGates = mapData.gates.filter(g => !isGateValidBoundary(g)).length;
-      statusHint.textContent = invalidGates ? `警告: 境界未跨ぎ改札 ${invalidGates}件` : (loaded ? `maps/${stageId}.json を読込` : '内蔵フォールバック(v2.6.2)で起動');
+      statusHint.textContent = invalidGates ? `警告: 境界未跨ぎ改札 ${invalidGates}件` : (loaded ? `maps/${stageId}.json を読込` : '内蔵フォールバック(v2.7)で起動');
       badge.textContent = mapData.name || stageId; minutes = 270; spawnAcc = 0; processed = 0; congested = 0; nextPassengerId = 1; passengers = []; staff = []; gateCooldown.clear(); gateState.clear(); updateInspectorUI(); draw();
     }
     function getScheduleProfile(min) {
@@ -304,14 +334,8 @@ function buildPresetMap(stageId) {
       }
       return slots;
     }
-    function getAdjacentGate(c, r, dirMode) {
-      for (const g of mapData.gates) { const flow = g.flow || 'both'; if (flow !== 'both' && flow !== dirMode) continue; if (c >= g.x - 1 && c <= g.x + g.w && r >= g.y - 1 && r <= g.y + g.h) return g; }
-      return null;
-    }
-    function canEnterGateNow(g, dirMode) {
-      if (!g) return false; const flow = g.flow || 'both'; if (flow !== 'both' && flow !== dirMode) return false;
-      const st = gateState.get(getGateKey(g)); return !(st && st.lockUntil > 0 && st.dir && st.dir !== dirMode);
-    }
+    function getAdjacentGate(c, r, dirMode) { for (const g of mapData.gates) { const flow = g.flow || 'both'; if (flow !== 'both' && flow !== dirMode) continue; if (c >= g.x - 1 && c <= g.x + g.w && r >= g.y - 1 && r <= g.y + g.h) return g; } return null; }
+    function canEnterGateNow(g, dirMode) { if (!g) return false; const flow = g.flow || 'both'; if (flow !== 'both' && flow !== dirMode) return false; const st = gateState.get(getGateKey(g)); return !(st && st.lockUntil > 0 && st.dir && st.dir !== dirMode); }
     function markGatePass(g, dirMode) { const key = getGateKey(g); gateCooldown.set(key, 0.35); gateState.set(key, { dir: dirMode, lockUntil: (g.flow || 'both') === 'both' ? 0.35 : 0.25, flash: 0.45 }); }
     function getExitGoalPred(targetKind) { const exList = mapData.exits.filter(e => e.kind === targetKind); return (nc, nr) => exList.some(e => nc >= e.x - 1 && nc <= e.x + e.w && nr >= e.y - 1 && nr <= e.y + e.h && mapData.tiles[idx(nc, nr)] === 1); }
     function canReachOutsideOnly(startC, startR, goalPred) {
@@ -341,7 +365,7 @@ function buildPresetMap(stageId) {
         const path = bfsPath(c, r, (nc, nr) => nc === side.c && nr === side.r, allowed, dirMode);
         if (!path.length && !(c === side.c && r === side.r)) continue;
         const myQueue = countGateQueue(g, dirMode), oppQueue = flow === 'both' ? countGateQueue(g, dirMode === 'in' ? 'out' : 'in') : 0;
-        const score = path.length + myQueue * 2.1 + (oppQueue >= 3 ? oppQueue * 2.4 : oppQueue * 0.6) + (flow === dirMode ? -3.0 : 0);
+        const score = path.length + myQueue * 2.1 + (oppQueue >= detourThreshold ? oppQueue * 2.6 : oppQueue * 0.6) + (myQueue >= detourThreshold ? -1.5 : 0) + (flow === dirMode ? -3.0 : 0);
         if (score < bestScore) { bestScore = score; best = { gate: g, side, path }; }
       }
       return best;
@@ -431,7 +455,7 @@ function getExitSpawnPool() {
         const path = pickedGate ? pickedGate.path : (goalPred ? bfsPath(c, r, goalPred, allowed, dirMode) : []);
         let tx = p.x, ty = p.y, routeBlocked = false;
         if (pickedGate && dirMode) {
-          const slots = getGateQueueSlots(pickedGate.gate, dirMode, 5);
+          const slots = getGateQueueSlots(pickedGate.gate, dirMode, queueMaxSlots);
           const nearGate = Math.hypot(p.x - (pickedGate.side.c + 0.5) * TILE, p.y - (pickedGate.side.r + 0.5) * TILE) < TILE * 3.4;
           if (nearGate && slots.length) {
             let chosen = slots[0];
@@ -471,6 +495,7 @@ function getExitSpawnPool() {
     }
     function draw() {
       ctx.fillStyle = '#0f131b'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.save(); ctx.scale(zoom, zoom); ctx.translate(-panX, -panY);
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = mapData.tiles[idx(c, r)]; ctx.fillStyle = t === 1 ? '#233347' : t === 2 ? '#1b3b38' : '#141923'; ctx.fillRect(c * TILE, r * TILE, TILE - 1, TILE - 1); }
       for (const [k, list] of Object.entries(mapData.platforms)) for (const p of list) { ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(TARGET_LABEL[k].slice(0, 2), p.x * TILE + 2, p.y * TILE + 13); }
       for (const e of mapData.exits) { ctx.fillStyle = '#74c0fc'; ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(TARGET_LABEL[e.kind], e.x * TILE + 3, e.y * TILE + 13); }
@@ -482,9 +507,8 @@ function getExitSpawnPool() {
         const arrow = flow === 'in' ? '→' : flow === 'out' ? '←' : (st && st.lockUntil > 0 ? (st.dir === 'in' ? '→' : '←') : '⇄');
         ctx.fillStyle = '#0b111a'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(arrow, g.x * TILE + 3, g.y * TILE + 14);
         for (const mode of ['in', 'out']) {
-          const slots = getGateQueueSlots(g, mode, 4);
-          ctx.strokeStyle = mode === 'in' ? 'rgba(105,219,124,0.28)' : 'rgba(255,146,43,0.28)';
-          ctx.lineWidth = 1;
+          const slots = getGateQueueSlots(g, mode, Math.min(queueMaxSlots, 6));
+          ctx.strokeStyle = mode === 'in' ? 'rgba(105,219,124,0.28)' : 'rgba(255,146,43,0.28)'; ctx.lineWidth = 1;
           for (const sl of slots) ctx.strokeRect(sl.c * TILE + 3, sl.r * TILE + 3, TILE - 6, TILE - 6);
         }
       }
@@ -493,8 +517,20 @@ function getExitSpawnPool() {
       if (draft) { ctx.fillStyle = draft.valid ? 'rgba(81,207,102,0.35)' : 'rgba(255,107,107,0.35)'; ctx.fillRect(draft.x * TILE, draft.y * TILE, draft.w * TILE, draft.h * TILE); ctx.strokeStyle = draft.valid ? '#51cf66' : '#ff6b6b'; ctx.lineWidth = 2.5; ctx.strokeRect(draft.x * TILE + 1, draft.y * TILE + 1, draft.w * TILE - 2, draft.h * TILE - 2); }
       for (const st of staff) { ctx.beginPath(); ctx.arc(st.x, st.y, 56, 0, Math.PI * 2); ctx.fillStyle = 'rgba(81,207,102,0.12)'; ctx.fill(); ctx.beginPath(); ctx.arc(st.x, st.y, 7, 0, Math.PI * 2); ctx.fillStyle = '#51cf66'; ctx.fill(); }
       for (const p of passengers) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2); ctx.fillStyle = p.congested ? '#ff6b6b' : (p.state === 'pass_through' ? '#74c0fc' : (p.state === 'to_ticket' ? '#fcc419' : '#eef2f7')); ctx.fill(); if (p.id === selectedPassengerId) { ctx.beginPath(); ctx.arc(p.x, p.y, 8.2, 0, Math.PI * 2); ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 2.2; ctx.stroke(); } }
+      ctx.restore();
     }
-function beginDraftAt(c, r) {
+function clampPan() { const maxX = Math.max(0, cv.width * (1 - 1 / zoom)), maxY = Math.max(0, cv.height * (1 - 1 / zoom)); panX = Math.max(0, Math.min(maxX, panX)); panY = Math.max(0, Math.min(maxY, panY)); }
+    function setZoom(nextZoom, anchorX = cv.width * 0.5, anchorY = cv.height * 0.5) {
+      const worldX = anchorX / zoom + panX, worldY = anchorY / zoom + panY;
+      zoom = Math.max(1.0, Math.min(3.0, Number(nextZoom.toFixed(2))));
+      panX = worldX - anchorX / zoom; panY = worldY - anchorY / zoom; clampPan();
+      zoomLabel.textContent = `${Math.round(zoom * 100)}%`; draw();
+    }
+    document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(zoom + 0.5));
+    document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(zoom - 0.5));
+    document.getElementById('btnZoomReset').addEventListener('click', () => { zoom = 1.0; panX = 0; panY = 0; zoomLabel.textContent = '100%'; draw(); });
+    function getPt(e) { const rect = cv.getBoundingClientRect(); const sx = (e.clientX - rect.left) * (cv.width / rect.width), sy = (e.clientY - rect.top) * (cv.height / rect.height); return { x: sx / zoom + panX, y: sy / zoom + panY }; }
+    function beginDraftAt(c, r) {
       if (edTool === 'gate2') draft = { kind: 'gate2', x: c, y: r, w: 2, h: 1, flow: document.getElementById('gateFlow').value, valid: false, reason: '' };
       else if (edTool === 'exit_gate') draft = { kind: 'exit_gate', x: c, y: r, w: Number(document.getElementById('exitLen').value) || 3, h: 1, exitKind: document.getElementById('exitKind').value, valid: false, reason: '' };
       else if (edTool === 'ticket_machine') draft = { kind: 'ticket_machine', x: c, y: r, w: 1, h: 1, valid: false, reason: '' };
@@ -526,15 +562,33 @@ function beginDraftAt(c, r) {
     document.getElementById('btnCancelDraft').addEventListener('click', () => { draft = null; evaluateDraft(); draw(); });
     document.getElementById('btnClearInspect').addEventListener('click', () => { selectedPassengerId = null; updateInspectorUI(); draw(); });
     document.getElementById('passThroughRate').addEventListener('change', e => { passThroughOverride = e.target.value; });
-    function getPt(e) { const rect = cv.getBoundingClientRect(); return { x: (e.clientX - rect.left) * (cv.width / rect.width), y: (e.clientY - rect.top) * (cv.height / rect.height) }; }
+    document.getElementById('queueMaxSlots').addEventListener('change', e => { queueMaxSlots = Math.max(1, Number(e.target.value) || 5); draw(); });
+    document.getElementById('detourThreshold').addEventListener('change', e => { detourThreshold = Math.max(1, Number(e.target.value) || 3); });
     cv.addEventListener('pointerdown', e => {
-      if (activePointerId !== null) return; activePointerId = e.pointerId; cv.setPointerCapture(e.pointerId); const pt = getPt(e);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()]; pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1; pinchStartZoom = zoom; panStart = null; return;
+      }
+      if (!editorMode && playTool === 'pan') { panStart = { x: e.clientX, y: e.clientY, panX, panY }; return; }
+      const pt = getPt(e);
       if (editorMode) { applyEditorAt(pt.x, pt.y); draw(); return; }
       if (playTool === 'inspect') { let best = null, bestD = 18; for (const p of passengers) { const d = Math.hypot(p.x - pt.x, p.y - pt.y); if (d < bestD) { best = p; bestD = d; } } selectedPassengerId = best ? best.id : null; updateInspectorUI(); draw(); return; }
       if (playTool === 'staff') staff.push({ x: pt.x, y: pt.y }); else staff = staff.filter(s => Math.hypot(s.x - pt.x, s.y - pt.y) > 18); draw();
     });
-    cv.addEventListener('pointermove', e => { if (e.pointerId !== activePointerId || !editorMode) return; if (['outside', 'inside', 'erase_tile'].includes(edTool)) { const pt = getPt(e); applyEditorAt(pt.x, pt.y); draw(); } });
-    function releasePointer(e) { if (e.pointerId === activePointerId) activePointerId = null; }
+    cv.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()], dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const rect = cv.getBoundingClientRect(), midX = ((pts[0].x + pts[1].x) * 0.5 - rect.left) * (cv.width / rect.width), midY = ((pts[0].y + pts[1].y) * 0.5 - rect.top) * (cv.height / rect.height);
+        setZoom(pinchStartZoom * (dist / pinchStartDist), midX, midY); return;
+      }
+      if (!editorMode && playTool === 'pan' && panStart) {
+        const rect = cv.getBoundingClientRect(), dx = (e.clientX - panStart.x) * (cv.width / rect.width) / zoom, dy = (e.clientY - panStart.y) * (cv.height / rect.height) / zoom;
+        panX = panStart.panX - dx; panY = panStart.panY - dy; clampPan(); draw(); return;
+      }
+      if (editorMode && ['outside', 'inside', 'erase_tile'].includes(edTool)) { const pt = getPt(e); applyEditorAt(pt.x, pt.y); draw(); }
+    });
+    function releasePointer(e) { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStartDist = 0; if (pointers.size === 0) panStart = null; }
     cv.addEventListener('pointerup', releasePointer); cv.addEventListener('pointercancel', releasePointer);
     document.getElementById('btnStageList').addEventListener('click', () => { const url = new URL(location.href); url.searchParams.delete('stage'); history.pushState({}, '', url.toString()); showStageSelect(); });
     window.addEventListener('popstate', () => { const st = new URLSearchParams(location.search).get('stage'); if (st && FALLBACK_MAPS[st]) enterPlayMode(st); else showStageSelect(); });
@@ -544,7 +598,7 @@ function beginDraftAt(c, r) {
     document.getElementById('gateFlow').addEventListener('change', e => { if (draft && draft.kind === 'gate2') { draft.flow = e.target.value; evaluateDraft(); draw(); } });
     document.getElementById('btnEditor').addEventListener('click', () => { editorMode = !editorMode; timeScale = 0; draft = null; evaluateDraft(); document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b.dataset.scale === '0')); document.querySelectorAll('.editor-only').forEach(el => el.classList.toggle('open', editorMode)); statusHint.textContent = editorMode ? '編集ON：設備は仮置き→微調整/回転→確定' : '通常プレイ中'; });
     document.getElementById('btnReset').addEventListener('click', () => { minutes = 270; processed = 0; passengers = []; selectedPassengerId = null; gateCooldown.clear(); gateState.clear(); updateInspectorUI(); draw(); });
-    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.6.2一時保存しました'; });
+    document.getElementById('btnSaveLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.setItem(STORAGE_PREFIX + activeStageId, JSON.stringify(mapData)); statusHint.textContent = 'v2.7一時保存しました'; });
     document.getElementById('btnClearLocal').addEventListener('click', () => { if (!activeStageId) return; localStorage.removeItem(STORAGE_PREFIX + activeStageId); mapData = buildPresetMap(activeStageId); draw(); });
     document.getElementById('btnExport').addEventListener('click', () => { jsonBox.value = JSON.stringify(mapData, null, 2); });
     document.getElementById('btnImport').addEventListener('click', () => { try { const d = JSON.parse(jsonBox.value); if (d && Array.isArray(d.tiles) && Array.isArray(d.gates)) { mapData = d; draw(); } } catch (_) {} });
