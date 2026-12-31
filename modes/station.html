@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>station flow v3.2（ステージ選択＋編集UI）</title>
+  <title>station flow v3.2.1（ズーム対応＋出入口仮置き確定）</title>
   <style>
     :root {
       --bg: #10141c; --panel: #181e28; --card: #212a38; --border: #2e3b4f;
       --text: #eef2f7; --sub: #9aa7b8; --accent: #4dabf7; --ok: #51cf66; --warn: #fcc419; --bad: #ff6b6b;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -54,9 +54,11 @@
       border-radius: 8px; padding: 7px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
     }
     .stats { font-size: 0.8rem; color: var(--sub); margin-left: auto; font-variant-numeric: tabular-nums; }
+    .zoom-label { font-size: 0.78rem; color: var(--sub); min-width: 48px; text-align: center; }
     canvas {
       width: 100%; max-width: 960px; aspect-ratio: 40 / 25;
-      background: #0f131b; border: 1px solid var(--border); border-radius: 10px; display: block;
+      background: #0f131b; border: 1px solid var(--border); border-radius: 10px;
+      display: block; touch-action: none; cursor: crosshair;
     }
     .editor-only { display: none; width: 100%; max-width: 960px; }
     .editor-only.open { display: flex; flex-direction: column; gap: 6px; }
@@ -78,7 +80,7 @@
     <div class="header-left">
       <a href="../index.html" class="back-link">← TOP</a>
       <div>
-        <h1>station flow v3.2</h1>
+        <h1>station flow v3.2.1</h1>
         <span class="badge" id="stageBadge">ステージ選択</span>
       </div>
     </div>
@@ -99,6 +101,8 @@
       <button id="btnAdd5">一斉5人</button>
       <button id="btnCutIn">割込テスト</button>
       <button id="btnBounce">IC弾かれテスト</button>
+      <button class="mode-tool" data-mode="inspect">乗客確認</button>
+      <button class="mode-tool" data-mode="pan">パン移動</button>
       <button id="btnEditor">マップ編集</button>
       <select id="selMaxSlots">
         <option value="3">整列上限: 3</option>
@@ -106,6 +110,14 @@
         <option value="7">整列上限: 7</option>
       </select>
       <span class="stats" id="stats">待機: 0 / 処理: 0 / 再計算: 0</span>
+    </div>
+
+    <div class="bar">
+      <button id="btnZoomOut">－</button>
+      <span class="zoom-label" id="zoomLabel">100%</span>
+      <button id="btnZoomIn">＋</button>
+      <button id="btnZoomReset">ズーム戻す</button>
+      <span class="hint">ホイール/2本指ピンチ対応｜パン移動またはShift+ドラッグで移動</span>
     </div>
 
     <canvas id="cv" width="800" height="500"></canvas>
@@ -126,6 +138,17 @@
           <option value="out">改札: 退場</option>
         </select>
         <button class="ed" data-ed="gate">改札(仮置)</button>
+        <select id="selExitKind">
+          <option value="north_exit">北口ゲート</option>
+          <option value="south_exit">南口ゲート</option>
+        </select>
+        <select id="selExitLen">
+          <option value="2">幅2マス</option>
+          <option value="3" selected>幅3マス</option>
+          <option value="4">幅4マス</option>
+          <option value="5">幅5マス</option>
+        </select>
+        <button class="ed" data-ed="exit_gate">出入口(仮置)</button>
         <button class="ed" data-ed="machine">券売機(仮置)</button>
         <button class="ed" data-ed="platform">ホーム(仮置)</button>
         <button class="ed" data-ed="erase_obj">設備消去</button>
@@ -149,7 +172,8 @@
 
   <script>
     const COLS = 40, ROWS = 25, TILE = 20, REPATH_INTERVAL = 0.4;
-    const STORAGE_PREFIX = 'station_flow_v3_2_';
+    const STORAGE_PREFIX = 'station_flow_v3_2_1_';
+    const EXIT_LABEL = { north_exit: '北口', south_exit: '南口' };
     const STAGE_META = [
       { id: 'morning-gate', name: 'morning-gate', desc: '朝の改札ラッシュ。仕切り迂回と入場FIFOを確認。' },
       { id: 'stair-cross',  name: 'stair-cross',  desc: 'コンコース交差。双方向改札ロックを検証。' },
@@ -221,10 +245,40 @@
 
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
     const idx = (c, r) => r * COLS + c, inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
-    let activeStage = null, mapData = null, editorMode = false, edTool = 'outside', draft = null;
+    let activeStage = null, mapData = null, editorMode = false, modeTool = 'inspect', edTool = 'outside', draft = null;
     let speed = 0, simTime = 0, spawnAcc = 0, processed = 0, repathCount = 0, nextId = 1, selectedId = null, pendingCutIn = false;
     let passengers = [];
     const queueMgr = new FIFOQueueManager(5);
+
+    // ズーム＆パン状態
+    let zoom = 1.0, panX = 0, panY = 0, panDrag = null;
+    const pointers = new Map();
+    let pinchStartDist = 0, pinchStartZoom = 1.0, pinchAnchorWorld = null;
+
+    function clampPan() {
+      const viewW = cv.width / zoom, viewH = cv.height / zoom;
+      const maxX = Math.max(0, cv.width - viewW), maxY = Math.max(0, cv.height - viewH);
+      panX = Math.max(0, Math.min(maxX, panX));
+      panY = Math.max(0, Math.min(maxY, panY));
+    }
+    function setZoom(nextZoom, anchorCanvasX = cv.width * 0.5, anchorCanvasY = cv.height * 0.5) {
+      const worldX = anchorCanvasX / zoom + panX;
+      const worldY = anchorCanvasY / zoom + panY;
+      zoom = Math.max(1.0, Math.min(3.0, Number(nextZoom.toFixed(2))));
+      panX = worldX - anchorCanvasX / zoom;
+      panY = worldY - anchorCanvasY / zoom;
+      clampPan();
+      document.getElementById('zoomLabel').textContent = `${Math.round(zoom * 100)}%`;
+    }
+    function resetView() { zoom = 1.0; panX = 0; panY = 0; document.getElementById('zoomLabel').textContent = '100%'; }
+    function clientToCanvas(clientX, clientY) {
+      const rect = cv.getBoundingClientRect();
+      return { x: (clientX - rect.left) * (cv.width / rect.width), y: (clientY - rect.top) * (cv.height / rect.height) };
+    }
+    function clientToWorld(clientX, clientY) {
+      const c = clientToCanvas(clientX, clientY);
+      return { x: c.x / zoom + panX, y: c.y / zoom + panY };
+    }
 
     function buildPreset(stageId) {
       const pr = PRESETS[stageId] || PRESETS['morning-gate'];
@@ -239,7 +293,10 @@
         gates: pr.gates.map(g => ({ ...g })),
         machines: [{ x: 6, y: 9 }, { x: 6, y: 16 }],
         platforms: [{ x: 36, y: 10 }, { x: 36, y: 16 }],
-        exits: [{ x: 9, y: pr.outRows[0], kind: 'north' }, { x: 9, y: pr.outRows[1], kind: 'south' }]
+        exits: [
+          { kind: 'north_exit', x: 9, y: pr.outRows[0] - 1, w: 3, h: 1, orient: 'h' },
+          { kind: 'south_exit', x: 9, y: pr.outRows[1] + 1, w: 3, h: 1, orient: 'h' }
+        ]
       };
     }
 
@@ -247,7 +304,7 @@
       const wrap = document.getElementById('stageSelectView');
       wrap.innerHTML = STAGE_META.map(m => {
         const saved = Boolean(localStorage.getItem(STORAGE_PREFIX + m.id));
-        return `<article class="card"><div><h2>${m.name}</h2><p>${m.desc}</p></div><div><div class="meta">保存: ${saved ? 'v3.2保存あり' : 'プリセット'}</div><button class="primary" style="width:100%;margin-top:8px;" onclick="openStage('${m.id}')">開く</button></div></article>`;
+        return `<article class="card"><div><h2>${m.name}</h2><p>${m.desc}</p></div><div><div class="meta">保存: ${saved ? 'v3.2.1保存あり' : 'プリセット'}</div><button class="primary" style="width:100%;margin-top:8px;" onclick="openStage('${m.id}')">開く</button></div></article>`;
       }).join('');
     }
     window.openStage = (stageId, push = true) => {
@@ -256,17 +313,21 @@
       activeStage = stageId;
       let loaded = null;
       try { const raw = localStorage.getItem(STORAGE_PREFIX + stageId); if (raw) loaded = JSON.parse(raw); } catch (_) {}
-      mapData = (loaded && Array.isArray(loaded.tiles) && loaded.tiles.length === COLS * ROWS) ? loaded : buildPreset(stageId);
-      passengers = []; queueMgr.clear(); processed = 0; repathCount = 0; selectedId = null; draft = null; editorMode = false; speed = 0;
+      mapData = (loaded && Array.isArray(loaded.tiles) && loaded.tiles.length === COLS * ROWS)
+        ? { exits: [], ...loaded }
+        : buildPreset(stageId);
+      passengers = []; queueMgr.clear(); processed = 0; repathCount = 0; selectedId = null; draft = null; editorMode = false; modeTool = 'inspect'; speed = 0;
+      resetView();
       document.getElementById('stageSelectView').style.display = 'none';
       document.getElementById('playView').classList.add('active');
       document.getElementById('playHeader').style.display = 'flex';
       document.getElementById('stageBadge').textContent = stageId;
       document.getElementById('btnEditor').classList.remove('active');
       document.getElementById('editorPanel').classList.remove('open');
+      document.querySelectorAll('.mode-tool').forEach(b => b.classList.toggle('active', b.dataset.mode === 'inspect'));
       document.querySelectorAll('.spd').forEach(b => b.classList.toggle('active', b.dataset.s === '0'));
       updateDraftUI();
-      document.getElementById('statusHint').textContent = loaded ? 'v3.2保存データから読込' : 'プリセット起動';
+      document.getElementById('statusHint').textContent = loaded ? 'v3.2.1保存データから読込' : 'プリセット起動';
     };
     function showStages() {
       activeStage = null; speed = 0; editorMode = false; draft = null;
@@ -279,22 +340,30 @@
 
     function validateDraft() {
       if (!draft) return false;
+      const cells = [];
+      for (let y = draft.y; y < draft.y + draft.h; y++) for (let x = draft.x; x < draft.x + draft.w; x++) cells.push([x, y]);
+      if (!cells.every(([x, y]) => inBounds(x, y))) { draft.reason = '範囲外です'; return false; }
+
       if (draft.kind === 'gate') {
-        const cells = [];
-        for (let y = draft.y; y < draft.y + draft.h; y++) for (let x = draft.x; x < draft.x + draft.w; x++) cells.push([x, y]);
-        if (!cells.every(([x, y]) => inBounds(x, y))) { draft.reason = '範囲外です'; return false; }
         const ts = cells.map(([x, y]) => mapData.tiles[idx(x, y)]);
         const ok = ts.includes(1) && ts.includes(2);
         draft.reason = ok ? `改札(${draft.flow}) 設置可` : '改札外(1)と改札内(2)を跨いでください';
         return ok;
       }
+      if (draft.kind === 'exit_gate') {
+        const allWall = cells.every(([x, y]) => mapData.tiles[idx(x, y)] === 0);
+        if (!allWall) { draft.reason = '出入口は壁(0)マスに配置してください'; return false; }
+        const touchesOutside = cells.some(([x, y]) => [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => inBounds(x + dc, y + dr) && mapData.tiles[idx(x + dc, y + dr)] === 1));
+        draft.reason = touchesOutside ? `${EXIT_LABEL[draft.exitKind]}(${draft.w}x${draft.h}) 設置可` : '改札外(1)に接する壁にしてください';
+        return touchesOutside;
+      }
       if (draft.kind === 'machine') {
-        const ok = inBounds(draft.x, draft.y) && mapData.tiles[idx(draft.x, draft.y)] === 1;
+        const ok = mapData.tiles[idx(draft.x, draft.y)] === 1;
         draft.reason = ok ? '券売機 設置可' : '改札外(1)に置いてください';
         return ok;
       }
       if (draft.kind === 'platform') {
-        const ok = inBounds(draft.x, draft.y) && mapData.tiles[idx(draft.x, draft.y)] === 2;
+        const ok = mapData.tiles[idx(draft.x, draft.y)] === 2;
         draft.reason = ok ? 'ホーム 設置可' : '改札内(2)に置いてください';
         return ok;
       }
@@ -350,19 +419,28 @@
         return score < best.score ? { g, score } : best;
       }, { g: cands[0], score: Infinity }).g;
     }
+    function getExitTargetPoint(kind) {
+      const list = (mapData.exits || []).filter(e => e.kind === kind);
+      if (list.length) {
+        const e = list[Math.floor(Math.random() * list.length)];
+        return { x: Math.max(2, Math.min(COLS - 3, Math.floor(e.x + e.w * 0.5))), y: Math.max(2, Math.min(ROWS - 3, Math.floor(e.y + e.h * 0.5))), kind };
+      }
+      return { x: 9, y: kind === 'north_exit' ? 4 : 20, kind };
+    }
     function spawnOne(forceTicket = false) {
       const roll = Math.random();
       if (!forceTicket && roll < 0.22) {
         const pl = mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)];
-        const ex = mapData.exits[Math.floor(Math.random() * mapData.exits.length)];
+        const ex = getExitTargetPoint(Math.random() < 0.5 ? 'north_exit' : 'south_exit');
         passengers.push({ id: nextId++, x: (pl.x + 0.5) * TILE, y: (pl.y + 0.5) * TILE, state: 'to_exit', target: ex, assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false });
         return;
       }
-      const ex = mapData.exits[Math.floor(Math.random() * mapData.exits.length)];
+      const exKind = Math.random() < 0.5 ? 'north_exit' : 'south_exit';
+      const ex = getExitTargetPoint(exKind);
       const isPass = !forceTicket && roll >= 0.22 && roll < 0.34;
       const needsTicket = !isPass && (forceTicket || Math.random() < 0.35);
-      const dest = isPass ? { x: ex.x, y: ex.kind === 'north' ? 20 : 4 } : mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)];
-      passengers.push({ id: nextId++, x: (ex.x + 0.5) * TILE, y: (ex.y + (ex.kind === 'north' ? 1.5 : -1.5)) * TILE, state: isPass ? 'pass_through' : (needsTicket ? 'to_ticket' : 'to_gate'), target: dest, assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false });
+      const dest = isPass ? getExitTargetPoint(exKind === 'north_exit' ? 'south_exit' : 'north_exit') : mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)];
+      passengers.push({ id: nextId++, x: (ex.x + 0.5) * TILE, y: (ex.y + (exKind === 'north_exit' ? 1.5 : -1.5)) * TILE, state: isPass ? 'pass_through' : (needsTicket ? 'to_ticket' : 'to_gate'), target: dest, assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false });
     }
     function getSlotWorld(g, dir, pos) {
       const sideC = dir === 'in' ? g.x - 1 : g.x + g.w, sideR = g.y + 1, dc = dir === 'in' ? -1 : 1, maxSlots = queueMgr.maxSlots;
@@ -440,10 +518,20 @@
     function draw() {
       ctx.fillStyle = '#0f131b'; ctx.fillRect(0, 0, cv.width, cv.height);
       if (!mapData) return;
+      ctx.save();
+      ctx.scale(zoom, zoom);
+      ctx.translate(-panX, -panY);
+
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
         const t = mapData.tiles[idx(c, r)];
         ctx.fillStyle = t === 1 ? '#233347' : t === 2 ? '#1b3b38' : '#141923';
         ctx.fillRect(c * TILE, r * TILE, TILE - 1, TILE - 1);
+      }
+      for (const e of (mapData.exits || [])) {
+        ctx.fillStyle = '#74c0fc';
+        ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
+        ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9.5px sans-serif';
+        ctx.fillText(EXIT_LABEL[e.kind] || '出口', e.x * TILE + 3, e.y * TILE + 13);
       }
       for (const m of mapData.machines) { ctx.fillStyle = '#fcc419'; ctx.fillRect(m.x * TILE + 3, m.y * TILE + 3, TILE - 6, TILE - 6); }
       for (const p of mapData.platforms) { ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE); }
@@ -478,6 +566,7 @@
           ctx.fillText(`${p.queuePos + 1}${p.overflowWait ? '+' : ''}`, p.x, p.y - 6);
         }
       }
+      ctx.restore();
     }
 
     function applyTileAt(c, r) {
@@ -487,8 +576,13 @@
       else if (edTool === 'erase_tile') mapData.tiles[idx(c, r)] = 0;
       else if (edTool === 'erase_obj') {
         mapData.gates = mapData.gates.filter(g => !(c >= g.x && c < g.x + g.w && r >= g.y && r < g.y + g.h));
+        mapData.exits = (mapData.exits || []).filter(e => !(c >= e.x && c < e.x + e.w && r >= e.y && r < e.y + e.h));
         mapData.machines = mapData.machines.filter(m => !(m.x === c && m.y === r));
         mapData.platforms = mapData.platforms.filter(p => !(p.x === c && p.y === r));
+      } else if (edTool === 'exit_gate') {
+        const len = Math.max(2, Math.min(5, Number(document.getElementById('selExitLen').value) || 3));
+        draft = { kind: 'exit_gate', exitKind: document.getElementById('selExitKind').value, x: c, y: r, w: len, h: 1, reason: '' };
+        updateDraftUI();
       } else {
         const flow = document.getElementById('selGateFlow').value;
         draft = edTool === 'gate'
@@ -498,20 +592,74 @@
       }
     }
 
+    cv.addEventListener('wheel', e => {
+      if (!activeStage) return;
+      e.preventDefault();
+      const pt = clientToCanvas(e.clientX, e.clientY);
+      setZoom(zoom + (e.deltaY < 0 ? 0.25 : -0.25), pt.x, pt.y);
+    }, { passive: false });
+
     cv.addEventListener('pointerdown', e => {
       if (!activeStage) return;
-      const rect = cv.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * (cv.width / rect.width), y = (e.clientY - rect.top) * (cv.height / rect.height);
-      if (editorMode) { applyTileAt(Math.floor(x / TILE), Math.floor(y / TILE)); return; }
-      const hit = passengers.find(p => Math.hypot(p.x - x, p.y - y) < 14);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      cv.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchStartZoom = zoom;
+        const mid = clientToCanvas((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+        pinchAnchorWorld = { x: mid.x / zoom + panX, y: mid.y / zoom + panY };
+        panDrag = null;
+        return;
+      }
+      if (!editorMode && (modeTool === 'pan' || e.shiftKey)) {
+        panDrag = { startX: e.clientX, startY: e.clientY, panX, panY };
+        return;
+      }
+      const w = clientToWorld(e.clientX, e.clientY);
+      if (editorMode) { applyTileAt(Math.floor(w.x / TILE), Math.floor(w.y / TILE)); return; }
+      const hit = passengers.find(p => Math.hypot(p.x - w.x, p.y - w.y) < 14);
       selectedId = hit ? hit.id : null;
     });
+
     cv.addEventListener('pointermove', e => {
-      if (!activeStage || !editorMode || e.buttons !== 1) return;
-      if (!['outside', 'inside', 'erase_tile'].includes(edTool)) return;
-      const rect = cv.getBoundingClientRect();
-      applyTileAt(Math.floor(((e.clientX - rect.left) * (cv.width / rect.width)) / TILE), Math.floor(((e.clientY - rect.top) * (cv.height / rect.height)) / TILE));
+      if (!activeStage || !pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2 && pinchAnchorWorld) {
+        const pts = [...pointers.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const mid = clientToCanvas((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+        zoom = Math.max(1.0, Math.min(3.0, Number((pinchStartZoom * (dist / pinchStartDist)).toFixed(2))));
+        panX = pinchAnchorWorld.x - mid.x / zoom;
+        panY = pinchAnchorWorld.y - mid.y / zoom;
+        clampPan();
+        document.getElementById('zoomLabel').textContent = `${Math.round(zoom * 100)}%`;
+        return;
+      }
+      if (panDrag) {
+        const rect = cv.getBoundingClientRect();
+        panX = panDrag.panX - ((e.clientX - panDrag.startX) * (cv.width / rect.width)) / zoom;
+        panY = panDrag.panY - ((e.clientY - panDrag.startY) * (cv.height / rect.height)) / zoom;
+        clampPan();
+        return;
+      }
+      if (editorMode && e.buttons === 1 && ['outside', 'inside', 'erase_tile'].includes(edTool)) {
+        const w = clientToWorld(e.clientX, e.clientY);
+        applyTileAt(Math.floor(w.x / TILE), Math.floor(w.y / TILE));
+      }
     });
+
+    function releasePointer(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) { pinchStartDist = 0; pinchAnchorWorld = null; }
+      if (pointers.size === 0) panDrag = null;
+    }
+    cv.addEventListener('pointerup', releasePointer);
+    cv.addEventListener('pointercancel', releasePointer);
+
+    document.getElementById('btnZoomIn').onclick = () => setZoom(zoom + 0.5);
+    document.getElementById('btnZoomOut').onclick = () => setZoom(zoom - 0.5);
+    document.getElementById('btnZoomReset').onclick = resetView;
 
     const nudge = (dc, dr) => { if (!draft) return; draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x + dc)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y + dr)); updateDraftUI(); };
     document.getElementById('btnLeft').onclick = () => nudge(-1, 0);
@@ -522,6 +670,10 @@
     document.getElementById('btnConfirm').onclick = () => {
       if (!draft || !validateDraft()) return;
       if (draft.kind === 'gate') mapData.gates.push({ x: draft.x, y: draft.y, w: draft.w, h: draft.h, flow: draft.flow });
+      else if (draft.kind === 'exit_gate') {
+        mapData.exits = mapData.exits || [];
+        mapData.exits.push({ kind: draft.exitKind, x: draft.x, y: draft.y, w: draft.w, h: draft.h, orient: draft.w >= draft.h ? 'h' : 'v' });
+      }
       else if (draft.kind === 'machine') mapData.machines.push({ x: draft.x, y: draft.y });
       else if (draft.kind === 'platform') mapData.platforms.push({ x: draft.x, y: draft.y });
       draft = null; updateDraftUI(); document.getElementById('statusHint').textContent = '仮置きを確定しました';
@@ -531,6 +683,7 @@
     document.getElementById('btnStageList').onclick = () => { const u = new URL(location.href); u.searchParams.delete('stage'); history.pushState({}, '', u.toString()); showStages(); };
     window.addEventListener('popstate', () => { const s = new URLSearchParams(location.search).get('stage'); if (s && PRESETS[s]) openStage(s, false); else showStages(); });
     document.querySelectorAll('.spd').forEach(b => b.onclick = () => { document.querySelectorAll('.spd').forEach(x => x.classList.remove('active')); b.classList.add('active'); speed = Number(b.dataset.s); });
+    document.querySelectorAll('.mode-tool').forEach(b => b.onclick = () => { document.querySelectorAll('.mode-tool').forEach(x => x.classList.remove('active')); b.classList.add('active'); modeTool = b.dataset.mode; });
     document.querySelectorAll('.ed').forEach(b => b.onclick = () => { document.querySelectorAll('.ed').forEach(x => x.classList.remove('active')); b.classList.add('active'); edTool = b.dataset.ed; draft = null; updateDraftUI(); });
     document.getElementById('btnEditor').onclick = e => {
       editorMode = !editorMode; speed = 0; draft = null; updateDraftUI();
@@ -544,10 +697,10 @@
     document.getElementById('btnBounce').onclick = () => { const t = passengers.find(p => p.state === 'to_gate') || passengers[0]; if (!t) return; t.bounced = true; t.assignedGate = null; transitionPassenger(t, 'to_ticket'); };
     document.getElementById('btnReset').onclick = () => { passengers = []; queueMgr.clear(); processed = 0; repathCount = 0; selectedId = null; };
     document.getElementById('selMaxSlots').onchange = e => { queueMgr.maxSlots = Number(e.target.value) || 5; queueMgr.recomputePositions(new Map(passengers.map(p => [p.id, p]))); };
-    document.getElementById('btnSave').onclick = () => { if (!activeStage) return; localStorage.setItem(STORAGE_PREFIX + activeStage, JSON.stringify(mapData)); document.getElementById('statusHint').textContent = 'v3.2一時保存しました'; };
+    document.getElementById('btnSave').onclick = () => { if (!activeStage) return; localStorage.setItem(STORAGE_PREFIX + activeStage, JSON.stringify(mapData)); document.getElementById('statusHint').textContent = 'v3.2.1一時保存しました'; };
     document.getElementById('btnClearSave').onclick = () => { if (!activeStage) return; localStorage.removeItem(STORAGE_PREFIX + activeStage); mapData = buildPreset(activeStage); document.getElementById('statusHint').textContent = '保存を解除しました'; };
     document.getElementById('btnExport').onclick = () => { document.getElementById('jsonBox').value = JSON.stringify(mapData, null, 2); };
-    document.getElementById('btnImport').onclick = () => { try { const d = JSON.parse(document.getElementById('jsonBox').value); if (d && Array.isArray(d.tiles) && d.tiles.length === COLS * ROWS) { mapData = d; queueMgr.clear(); document.getElementById('statusHint').textContent = 'JSON読込完了'; } } catch (_) {} };
+    document.getElementById('btnImport').onclick = () => { try { const d = JSON.parse(document.getElementById('jsonBox').value); if (d && Array.isArray(d.tiles) && d.tiles.length === COLS * ROWS) { mapData = { exits: [], ...d }; queueMgr.clear(); document.getElementById('statusHint').textContent = 'JSON読込完了'; } } catch (_) {} };
 
     const initStage = new URLSearchParams(location.search).get('stage');
     if (initStage && PRESETS[initStage]) openStage(initStage, false); else showStages();
