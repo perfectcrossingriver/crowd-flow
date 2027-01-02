@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>station flow v3.5（成長×経済）</title>
+  <title>station flow v3.6（階層BFS×再開発）</title>
   <style>
     :root {
       --bg: #10141c; --panel: #181e28; --card: #212a38; --border: #2e3b4f;
@@ -34,7 +34,7 @@
     .hud-label { font-size: 0.66rem; color: var(--sub); display: block; }
     .hud-val { font-size: 0.96rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .hud-val.warn { color: var(--warn); } .hud-val.bad { color: var(--bad); } .hud-val.ok { color: var(--ok); }
-    .badges-bar, .bar, .inspector { width: 100%; max-width: 960px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badges-bar, .bar, .inspector, .log-box { width: 100%; max-width: 960px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .reason-chip { font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #121822; border: 1px solid var(--border); }
     .reason-chip.route { border-color: rgba(255,107,107,0.55); color: var(--bad); }
     .reason-chip.gate { border-color: rgba(252,196,25,0.55); color: var(--warn); }
@@ -42,11 +42,14 @@
     .stats { font-size: 0.8rem; color: var(--sub); margin-left: auto; font-variant-numeric: tabular-nums; }
     .zoom-label { font-size: 0.78rem; color: var(--sub); min-width: 48px; text-align: center; }
     canvas { width: 100%; max-width: 960px; aspect-ratio: 40 / 25; background: #0f131b; border: 1px solid var(--border); border-radius: 10px; display: block; touch-action: none; cursor: crosshair; }
+    .log-box { flex-direction: column; align-items: stretch; gap: 3px; max-height: 92px; overflow-y: auto; font-size: 0.76rem; color: var(--sub); }
+    .log-item { display: flex; gap: 8px; }
+    .log-time { color: var(--accent); font-variant-numeric: tabular-nums; }
     .editor-only { display: none; width: 100%; max-width: 960px; }
     .editor-only.open { display: flex; flex-direction: column; gap: 6px; }
     .draft-bar { background: #141b26; border: 1px dashed var(--accent); border-radius: 8px; padding: 6px 10px; display: none; flex-wrap: wrap; gap: 6px; align-items: center; }
     .draft-bar.open { display: flex; } .draft-bar.invalid { border-color: var(--bad); }
-    textarea { width: 100%; min-height: 76px; background: #0d1118; color: #dbe7f5; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: monospace; font-size: 0.75rem; }
+    textarea { width: 100%; min-height: 72px; background: #0d1118; color: #dbe7f5; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: monospace; font-size: 0.75rem; }
     .hint { font-size: 0.76rem; color: var(--sub); }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(6,9,14,0.8); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-backdrop.open { display: flex; }
@@ -58,7 +61,7 @@
 </head>
 <body>
   <header>
-    <div class="header-left"><a href="../index.html" class="back-link">← TOP</a><div><h1>station flow v3.5</h1><span class="badge" id="stageBadge">ステージ選択</span></div></div>
+    <div class="header-left"><a href="../index.html" class="back-link">← TOP</a><div><h1>station flow v3.6</h1><span class="badge" id="stageBadge">ステージ選択</span></div></div>
     <div class="row" id="playHeader" style="display:none;">
       <button id="btnStageList">ステージ一覧</button>
       <button class="spd active" data-s="0">停止</button><button class="spd" data-s="1">1x</button><button class="spd" data-s="2">2x</button><button class="spd" data-s="6">6x</button>
@@ -81,18 +84,23 @@
       <span class="reason-chip crowd" id="badgeCrowd">人混み・密集: 0</span>
       <span class="hint" id="statusHint" style="margin-left:auto;">準備完了</span>
     </section>
+    <div class="bar" id="floorBar">
+      <button class="fl active" data-fl="0">F0 アプローチ</button>
+      <button class="fl" data-fl="1">F1 改札</button>
+      <button class="fl" data-fl="2">F2 中2階</button>
+      <button class="fl" data-fl="3">F3 ホーム</button>
+      <button class="fl" data-fl="all">ALL 重ね</button>
+      <span class="stats" id="stats">待機: 0 / 倍率: 1.00x</span>
+    </div>
     <div class="bar">
       <button id="btnAdd1">乗客+1</button><button id="btnAdd5">一斉5人</button><button id="btnCutIn">割込</button><button id="btnBounce">IC弾かれ</button>
       <button class="mode-tool active" data-mode="inspect">確認</button><button class="mode-tool" data-mode="pan">パン</button><button id="btnEditor">編集/建設</button>
       <select id="selMaxSlots"><option value="3">整列:3</option><option value="5" selected>整列:5</option><option value="7">整列:7</option></select>
-      <span class="stats" id="stats">待機: 0 / 倍率: 1.00x</span>
-    </div>
-    <div class="bar">
       <button id="btnZoomOut">－</button><span class="zoom-label" id="zoomLabel">100%</span><button id="btnZoomIn">＋</button><button id="btnZoomReset">戻す</button>
-      <span class="hint">改札¥35k / 出口¥20k〜48k / 券売機¥20k / ホーム¥15k / サイン¥8k</span>
     </div>
     <canvas id="cv" width="800" height="500"></canvas>
-    <div class="inspector"><span id="inspector">乗客または出入口をクリックすると状態・出口Lvを表示します。</span></div>
+    <div class="inspector"><span id="inspector">乗客または出入口をクリックすると階層・状態・出口Lvを表示します。</span></div>
+    <section class="log-box" id="redevLog"><div class="log-item"><span class="log-time">04:30</span><span>v3.6 起動。kasai-custom は F0〜F3 の4階層＋階段BFSに対応。</span></div></section>
     <section class="editor-only" id="editorPanel">
       <div class="bar">
         <button class="ed active" data-ed="outside">外(塗)</button><button class="ed" data-ed="inside">内(塗)</button><button class="ed" data-ed="erase_tile">消(塗)</button>
@@ -122,7 +130,7 @@
         <div class="result-cell"><div class="hint">運賃収入</div><strong id="resFare">¥0</strong></div>
         <div class="result-cell"><div class="hint">維持費＋残存罰</div><strong id="resCost">¥0</strong></div>
         <div class="result-cell"><div class="hint">純利益 / 昇格</div><strong id="resNet">¥0</strong></div>
-        <div class="result-cell"><div class="hint">処理 / ピーク滞留</div><strong id="resStat">0 / 0</strong></div>
+        <div class="result-cell"><div class="hint">再開発イベント</div><strong id="resRedev">なし</strong></div>
       </div>
       <div class="row" style="justify-content:flex-end;">
         <button id="btnNextDay" class="primary">翌日へ（04:30）</button>
@@ -131,7 +139,13 @@
     </div>
   </div>
 <script>
-    const COLS = 40, ROWS = 25, TILE = 20, REPATH_INTERVAL = 0.4, STORAGE_PREFIX = 'station_flow_v3_5_';
+    const COLS = 40, ROWS = 25, TILE = 20, REPATH_INTERVAL = 0.4, STORAGE_PREFIX = 'station_flow_v3_6_';
+    const FLOORS = [
+      { id: 0, code: 'F0', label: 'アプローチ' },
+      { id: 1, code: 'F1', label: '改札階' },
+      { id: 2, code: 'F2', label: '中2階' },
+      { id: 3, code: 'F3', label: 'ホーム階' }
+    ];
     const EXIT_LABEL = { north_exit: '北口', south_exit: '南口' };
     const SIGN_ARROW = { right: '→', left: '←', up: '↑', down: '↓' };
     const SIGN_VEC = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
@@ -164,22 +178,22 @@
     const getPhase = m => { let cur = PHASES[0]; for (const p of PHASES) if (m >= p.min) cur = p; return cur; };
     const yen = n => `¥${Math.round(n).toLocaleString()}`;
     const STAGE_META = [
-      { id: 'morning-gate', name: 'morning-gate', desc: '朝ラッシュ強め。街Lv上昇と入場FIFOを確認。' },
-      { id: 'stair-cross',  name: 'stair-cross',  desc: '双方向改札ロックと収支バランスを検証。' },
-      { id: 'last-train',   name: 'last-train',   desc: '退場列集中。出口Lv強化と増設を検証。' },
-      { id: 'kasai-custom', name: 'kasai-custom', desc: '葛西駅モチーフ。サイン誘導＋黒字経営の基準。' }
+      { id: 'morning-gate', name: 'morning-gate', desc: '単層・朝ラッシュ強め。入場FIFOを確認。' },
+      { id: 'stair-cross',  name: 'stair-cross',  desc: '単層・双方向改札ロックと収支バランス。' },
+      { id: 'last-train',   name: 'last-train',   desc: '単層・退場列集中。出口Lv強化を検証。' },
+      { id: 'kasai-custom', name: 'kasai-custom', desc: '4階層(F0〜F3)＋階段BFS＋再開発イベント。' }
     ];
     const PRESETS = {
-      'morning-gate': { outRows: [4, 20], splitCol: 20, gates: [{ x: 19, y: 10, w: 1, h: 2, flow: 'in' }, { x: 19, y: 14, w: 1, h: 2, flow: 'out' }], walls: [[12,12],[13,12],[14,12]], signs: [{ x: 15, y: 10, dir: 'right' }] },
-      'stair-cross':  { outRows: [5, 19], splitCol: 19, gates: [{ x: 18, y: 10, w: 1, h: 2, flow: 'both' }, { x: 18, y: 14, w: 1, h: 2, flow: 'both' }], walls: [[11,11],[11,12],[11,13]], signs: [{ x: 14, y: 9, dir: 'right' }] },
-      'last-train':   { outRows: [7, 17], splitCol: 21, gates: [{ x: 20, y: 11, w: 1, h: 2, flow: 'out' }, { x: 20, y: 14, w: 1, h: 2, flow: 'both' }], walls: [], signs: [{ x: 25, y: 11, dir: 'left' }] },
-      'kasai-custom': { outRows: [4, 20], splitCol: 20, gates: [{ x: 19, y: 9, w: 1, h: 2, flow: 'in' }, { x: 19, y: 15, w: 1, h: 2, flow: 'both' }], walls: [[13,12],[14,12]], signs: [{ x: 15, y: 9, dir: 'right' }] }
+      'morning-gate': { outRows: [4, 20], splitCol: 20, gates: [{ x: 19, y: 10, w: 1, h: 2, flow: 'in', floor: 0 }, { x: 19, y: 14, w: 1, h: 2, flow: 'out', floor: 0 }], walls: [[12,12],[13,12],[14,12]], signs: [{ x: 15, y: 10, dir: 'right', floor: 0 }] },
+      'stair-cross':  { outRows: [5, 19], splitCol: 19, gates: [{ x: 18, y: 10, w: 1, h: 2, flow: 'both', floor: 0 }, { x: 18, y: 14, w: 1, h: 2, flow: 'both', floor: 0 }], walls: [[11,11],[11,12],[11,13]], signs: [{ x: 14, y: 9, dir: 'right', floor: 0 }] },
+      'last-train':   { outRows: [7, 17], splitCol: 21, gates: [{ x: 20, y: 11, w: 1, h: 2, flow: 'out', floor: 0 }, { x: 20, y: 14, w: 1, h: 2, flow: 'both', floor: 0 }], walls: [], signs: [{ x: 25, y: 11, dir: 'left', floor: 0 }] },
+      'kasai-custom': { outRows: [4, 20], splitCol: 20, gates: [{ x: 19, y: 10, w: 1, h: 2, flow: 'in', floor: 1 }, { x: 19, y: 14, w: 1, h: 2, flow: 'both', floor: 1 }], walls: [[13,12],[14,12]], signs: [{ x: 15, y: 10, dir: 'right', floor: 1 }, { x: 26, y: 12, dir: 'right', floor: 2 }] }
     };
     const STATE_META = { to_ticket: { queueDir: null, label: '券売機' }, to_gate: { queueDir: 'in', label: '入場列' }, to_platform: { queueDir: null, label: 'ホーム' }, to_exit: { queueDir: 'out', label: '退場列' }, pass_through: { queueDir: null, label: '通り抜け' } };
 
     class FIFOQueueManager {
       constructor(maxSlots = 5) { this.maxSlots = maxSlots; this.queues = new Map(); this.passLocks = new Map(); }
-      key(g, d) { return `${g.x},${g.y},${g.w},${g.h}|${d}`; } gKey(g) { return `${g.x},${g.y},${g.w},${g.h}`; }
+      key(g, d) { return `${g.floor || 0}:${g.x},${g.y},${g.w},${g.h}|${d}`; } gKey(g) { return `${g.floor || 0}:${g.x},${g.y},${g.w},${g.h}`; }
       leave(id) { for (const [k, l] of this.queues.entries()) { const i = l.indexOf(id); if (i !== -1) { l.splice(i, 1); if (!l.length) this.queues.delete(k); } } }
       ensureJoined(g, d, p, cut = false) {
         const k = this.key(g, d); let l = this.queues.get(k); if (!l) { l = []; this.queues.set(k, l); } let pos = l.indexOf(p.id);
@@ -194,7 +208,7 @@
       clear() { this.queues.clear(); this.passLocks.clear(); }
     }
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), idx = (c, r) => r * COLS + c, inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS;
-    let activeStage = null, mapData = null, editorMode = false, modeTool = 'inspect', edTool = 'outside', draft = null, selectedExitIdx = -1;
+    let activeStage = null, mapData = null, activeFloor = 0, editorMode = false, modeTool = 'inspect', edTool = 'outside', draft = null, selectedExitId = null;
     let money = 120000, townLv = 1, stationLv = 1, fareToday = 0, speed = 0, simTime = 0, minutes = 270, spawnAcc = 0, processed = 0, peakCongested = 0, routeCum = 0, resultShown = false, nextId = 1, selectedId = null, pendingCutIn = false;
     let passengers = []; const queueMgr = new FIFOQueueManager(5);
     let zoom = 1.0, panX = 0, panY = 0, panDrag = null; const pointers = new Map(); let pinchStartDist = 0, pinchStartZoom = 1.0, pinchAnchorWorld = null;
@@ -204,40 +218,90 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), idx = (c, r
     const clientToCanvas = (cx, cy) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left) * (cv.width / r.width), y: (cy - r.top) * (cv.height / r.height) }; };
     const clientToWorld = (cx, cy) => { const c = clientToCanvas(cx, cy); return { x: c.x / zoom + panX, y: c.y / zoom + panY }; };
 
-    function getExitFactor(e) { const wm = EXIT_WIDTH_META[e.w] || EXIT_WIDTH_META[3]; return wm.mult * (EXIT_LV_MULT[e.lv || 1] || 1.0); }
-    function getSpawnMult() {
-      const exits = mapData?.exits || [];
-      const avgExit = exits.length ? exits.reduce((s, e) => s + getExitFactor(e), 0) / exits.length : 1.0;
-      return (TOWN_LV[townLv]?.mult || 1.0) * avgExit;
+    const getExitFactor = e => (EXIT_WIDTH_META[e.w] || EXIT_WIDTH_META[3]).mult * (EXIT_LV_MULT[e.lv || 1] || 1.0);
+    const getSpawnMult = () => { const ex = mapData?.exits || []; return (TOWN_LV[townLv]?.mult || 1.0) * (ex.length ? ex.reduce((s, e) => s + getExitFactor(e), 0) / ex.length : 1.0); };
+    const getFloorTiles = f => mapData.tilesByFloor[Math.max(0, Math.min(mapData.floorCount - 1, f))];
+    function pushLog(timeStr, text) {
+      const el = document.getElementById('redevLog');
+      const row = document.createElement('div'); row.className = 'log-item';
+      row.innerHTML = `<span class="log-time">${timeStr}</span><span>${text}</span>`;
+      el.prepend(row);
     }
+
     function buildPreset(id) {
-      const pr = PRESETS[id] || PRESETS['morning-gate'], tiles = new Array(COLS * ROWS).fill(0);
-      for (let r = pr.outRows[0]; r <= pr.outRows[1]; r++) { for (let c = 2; c < pr.splitCol; c++) tiles[idx(c, r)] = 1; for (let c = pr.splitCol; c <= 37; c++) tiles[idx(c, r)] = 2; }
-      for (const [c, r] of pr.walls) if (inBounds(c, r)) tiles[idx(c, r)] = 0;
-      return { id, tiles, gates: pr.gates.map(g => ({ ...g })), signs: (pr.signs || []).map(s => ({ ...s })), machines: [{ x: 6, y: 9 }, { x: 6, y: 16 }], platforms: [{ x: 36, y: 10 }, { x: 36, y: 16 }], exits: [{ kind: 'north_exit', x: 9, y: pr.outRows[0] - 1, w: 3, h: 1, lv: 1 }, { kind: 'south_exit', x: 9, y: pr.outRows[1] + 1, w: 3, h: 1, lv: 1 }] };
+      const pr = PRESETS[id] || PRESETS['morning-gate'], isMulti = id === 'kasai-custom', floorCount = isMulti ? 4 : 1;
+      const tilesByFloor = Array.from({ length: floorCount }, (_, f) => {
+        const t = new Array(COLS * ROWS).fill(0);
+        for (let r = pr.outRows[0]; r <= pr.outRows[1]; r++) {
+          if (!isMulti) { for (let c = 2; c < pr.splitCol; c++) t[idx(c, r)] = 1; for (let c = pr.splitCol; c <= 37; c++) t[idx(c, r)] = 2; }
+          else if (f === 0) { for (let c = 2; c <= 20; c++) t[idx(c, r)] = 1; }
+          else if (f === 1) { for (let c = 2; c < pr.splitCol; c++) t[idx(c, r)] = 1; for (let c = pr.splitCol; c <= 34; c++) t[idx(c, r)] = 2; }
+          else if (f === 2) { for (let c = 18; c <= 35; c++) t[idx(c, r)] = 2; }
+          else { for (let c = 24; c <= 38; c++) t[idx(c, r)] = 2; }
+        }
+        if (f === 0 || !isMulti) for (const [c, r] of pr.walls) if (inBounds(c, r)) t[idx(c, r)] = 0;
+        return t;
+      });
+      const stairs = isMulti ? [
+        { id: 'st01', x: 14, y: 12, fromF: 0, toF: 1, dir: 'both', kind: 'esc' },
+        { id: 'st12', x: 25, y: 12, fromF: 1, toF: 2, dir: 'both', kind: 'stair' },
+        { id: 'st23', x: 32, y: 12, fromF: 2, toF: 3, dir: 'both', kind: 'stair' }
+      ] : [];
+      const gateFloor = isMulti ? 1 : 0, machFloor = isMulti ? 1 : 0, platFloor = isMulti ? 3 : 0;
+      return {
+        id, floorCount, tilesByFloor, stairs,
+        gates: pr.gates.map(g => ({ ...g })),
+        signs: (pr.signs || []).map(s => ({ ...s })),
+        machines: [{ x: 6, y: 9, floor: machFloor }, { x: 6, y: 16, floor: machFloor }],
+        platforms: [{ x: isMulti ? 36 : 36, y: 10, floor: platFloor }, { x: 36, y: 16, floor: platFloor }],
+        exits: [
+          { id: 'ex_n', kind: 'north_exit', x: 9, y: pr.outRows[0] - 1, w: 3, h: 1, lv: 1, floor: 0 },
+          { id: 'ex_s', kind: 'south_exit', x: 9, y: pr.outRows[1] + 1, w: 3, h: 1, lv: 1, floor: 0 }
+        ]
+      };
     }
-    function renderStageCards() { document.getElementById('stageSelectView').innerHTML = STAGE_META.map(m => `<article class="card"><div><h2>${m.name}</h2><p>${m.desc}</p></div><div><div class="meta">保存: ${localStorage.getItem(STORAGE_PREFIX + m.id) ? 'v3.5保存あり' : 'プリセット'}</div><button class="primary" style="width:100%;margin-top:8px;" onclick="openStage('${m.id}')">開く</button></div></article>`).join(''); }
+
+    function renderStageCards() { document.getElementById('stageSelectView').innerHTML = STAGE_META.map(m => `<article class="card"><div><h2>${m.name}</h2><p>${m.desc}</p></div><div><div class="meta">保存: ${localStorage.getItem(STORAGE_PREFIX + m.id) ? 'v3.6保存あり' : 'プリセット'}</div><button class="primary" style="width:100%;margin-top:8px;" onclick="openStage('${m.id}')">開く</button></div></article>`).join(''); }
+    function setFloorTab(fl) {
+      activeFloor = fl === 'all' ? 'all' : Math.max(0, Math.min(mapData.floorCount - 1, Number(fl) || 0));
+      document.querySelectorAll('.fl').forEach(b => b.classList.toggle('active', b.dataset.fl === String(activeFloor)));
+      draft = null; updateDraftUI();
+    }
     window.openStage = (id, push = true) => {
       if (!PRESETS[id]) return;
       if (push) { const u = new URL(location.href); u.searchParams.set('stage', id); history.pushState({ stageId: id }, '', u.toString()); }
       activeStage = id; let loaded = null; try { const raw = localStorage.getItem(STORAGE_PREFIX + id); if (raw) loaded = JSON.parse(raw); } catch (_) {}
-      if (loaded && Array.isArray(loaded.tiles) && loaded.tiles.length === COLS * ROWS) {
-        mapData = { exits: [], signs: [], ...loaded.map };
-        money = Number.isFinite(loaded.money) ? loaded.money : 120000;
-        townLv = Math.max(1, Math.min(5, loaded.townLv || 1));
-        stationLv = Math.max(1, Math.min(5, loaded.stationLv || 1));
+      const m = loaded?.map;
+      if (m && Array.isArray(m.tilesByFloor) && m.tilesByFloor.length) {
+        mapData = { stairs: [], exits: [], signs: [], ...m, floorCount: m.tilesByFloor.length };
+        money = Number.isFinite(loaded.money) ? loaded.money : 120000; townLv = loaded.townLv || 1; stationLv = loaded.stationLv || 1;
       } else { mapData = buildPreset(id); money = 120000; townLv = 1; stationLv = 1; }
-      resetDayCounters(); draft = null; selectedExitIdx = -1; editorMode = false; modeTool = 'inspect'; speed = 0; resetView();
+      resetDayCounters(); draft = null; selectedExitId = null; editorMode = false; modeTool = 'inspect'; speed = 0; resetView();
       document.getElementById('stageSelectView').style.display = 'none'; document.getElementById('playView').classList.add('active'); document.getElementById('playHeader').style.display = 'flex';
-      document.getElementById('stageBadge').textContent = id; document.getElementById('btnEditor').classList.remove('active'); document.getElementById('editorPanel').classList.remove('open');
-      updateDraftUI();
+      document.getElementById('stageBadge').textContent = `${id} (${mapData.floorCount}F)`; document.getElementById('btnEditor').classList.remove('active'); document.getElementById('editorPanel').classList.remove('open');
+      setFloorTab(mapData.floorCount > 1 ? 1 : 0);
     };
     function resetDayCounters() { passengers = []; queueMgr.clear(); processed = 0; fareToday = 0; peakCongested = 0; routeCum = 0; minutes = 270; spawnAcc = 0; resultShown = false; selectedId = null; document.getElementById('resultModal').classList.remove('open'); }
     function showStages() { activeStage = null; speed = 0; editorMode = false; draft = null; document.getElementById('playView').classList.remove('active'); document.getElementById('playHeader').style.display = 'none'; document.getElementById('stageSelectView').style.display = 'grid'; document.getElementById('stageBadge').textContent = 'ステージ選択'; renderStageCards(); }
+
     function calcMaint() {
       let cost = (mapData.gates?.length || 0) * 2000 + (mapData.signs?.length || 0) * 500 + (mapData.machines?.length || 0) * 1000 + (mapData.platforms?.length || 0) * 600;
       for (const e of (mapData.exits || [])) cost += (EXIT_WIDTH_META[e.w] || EXIT_WIDTH_META[3]).maint * (e.lv || 1);
       return cost;
+    }
+    function runRedevelopmentEvent(promoted) {
+      const exits = mapData.exits || [];
+      if (!exits.length) return 'なし';
+      const prob = promoted ? 0.65 : 0.30;
+      if (Math.random() > prob) return 'なし';
+      const cands = exits.filter(e => (e.lv || 1) < 3);
+      if (!cands.length) return '全口Lv.3達成';
+      const target = cands[Math.floor(Math.random() * cands.length)];
+      const prev = target.lv || 1; target.lv = prev + 1;
+      const grant = 10000 * target.lv; money += grant;
+      const msg = `${EXIT_LABEL[target.kind] || '出口'}再開発 Lv.${prev}→Lv.${target.lv}（助成+${yen(grant)}）`;
+      pushLog('24:30', msg);
+      return msg;
     }
     function openResult() {
       if (resultShown) return; resultShown = true; speed = 0;
@@ -245,44 +309,72 @@ const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), idx = (c, r
       const tMeta = TOWN_LV[townLv], maint = calcMaint(), penalty = passengers.length * 1000;
       const promoted = processed >= tMeta.goal && passengers.length <= tMeta.maxRem;
       const bonus = promoted ? tMeta.bonus : 0;
-      const net = fareToday - maint - penalty + bonus;
-      money += net;
+      const redevText = runRedevelopmentEvent(promoted);
+      const net = fareToday - maint - penalty + bonus; money += net;
       if (promoted && townLv < 5) townLv++;
       if (promoted && peakCongested <= 12 && stationLv < 5) stationLv++;
       const score = processed - peakCongested * 4 - passengers.length * 6 - routeCum * 10;
       document.getElementById('resRank').textContent = score >= 140 ? 'S' : score >= 80 ? 'A' : score >= 30 ? 'B' : 'C';
       document.getElementById('resStage').textContent = `${activeStage}（${promoted ? '昇格!' : '据置'}）`;
-      document.getElementById('resFare').textContent = yen(fareToday);
-      document.getElementById('resCost').textContent = `-${yen(maint + penalty)}`;
-      document.getElementById('resNet').textContent = `${net >= 0 ? '+' : ''}${yen(net)}`;
-      document.getElementById('resStat').textContent = `${processed} / ${peakCongested}`;
+      document.getElementById('resFare').textContent = yen(fareToday); document.getElementById('resCost').textContent = `-${yen(maint + penalty)}`;
+      document.getElementById('resNet').textContent = `${net >= 0 ? '+' : ''}${yen(net)}`; document.getElementById('resRedev').textContent = redevText;
       document.getElementById('resultModal').classList.add('open');
     }
-function isGateCell(c, r, d) { const g = mapData.gates.find(x => c >= x.x && c < x.x + x.w && r >= x.y && r < x.y + x.h); if (!g) return false; const f = g.flow || 'both'; return !d || f === 'both' || f === d; }
-    function bfsPath(sc, sr, gc, gr, zones, dir) {
-      if (!inBounds(sc, sr) || !inBounds(gc, gr) || (sc === gc && sr === gr)) return [];
-      const q = [[sc, sr]], vis = new Uint8Array(COLS * ROWS), par = new Int16Array(COLS * ROWS).fill(-1); vis[idx(sc, sr)] = 1; let h = 0, found = -1;
-      while (h < q.length) { const [c, r] = q[h++]; if (c === gc && r === gr) { found = idx(c, r); break; } for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nc = c + dc, nr = r + dr; if (!inBounds(nc, nr)) continue; const ni = idx(nc, nr); if (vis[ni] || (!zones.includes(mapData.tiles[ni]) && !isGateCell(nc, nr, dir))) continue; vis[ni] = 1; par[ni] = idx(c, r); q.push([nc, nr]); } }
-      if (found === -1) return []; const out = []; let cur = found; while (cur !== -1 && cur !== idx(sc, sr)) { out.push({ c: cur % COLS, r: Math.floor(cur / COLS) }); cur = par[cur]; } return out.reverse();
+function isGateCell(c, r, d, f) { const g = mapData.gates.find(x => (x.floor || 0) === f && c >= x.x && c < x.x + x.w && r >= x.y && r < x.y + x.h); if (!g) return false; const fl = g.flow || 'both'; return !d || fl === 'both' || fl === d; }
+    function bfs3D(sc, sr, sf, gc, gr, gf, zones, dir) {
+      const fc = mapData.floorCount, plane = COLS * ROWS, total = fc * plane;
+      const key = (f, c, r) => f * plane + r * COLS + c;
+      if (!inBounds(sc, sr) || !inBounds(gc, gr) || (sc === gc && sr === gr && sf === gf)) return [];
+      const q = [[sf, sc, sr]], vis = new Uint8Array(total), par = new Int32Array(total).fill(-1);
+      const startK = key(sf, sc, sr), goalK = key(gf, gc, gr); vis[startK] = 1;
+      let h = 0, found = -1;
+      while (h < q.length) {
+        const [f, c, r] = q[h++], curK = key(f, c, r);
+        if (curK === goalK) { found = curK; break; }
+        for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nc = c + dc, nr = r + dr; if (!inBounds(nc, nr)) continue;
+          const tiles = getFloorTiles(f);
+          if (!zones.includes(tiles[idx(nc, nr)]) && !isGateCell(nc, nr, dir, f)) continue;
+          const nk = key(f, nc, nr); if (!vis[nk]) { vis[nk] = 1; par[nk] = curK; q.push([f, nc, nr]); }
+        }
+        for (const st of (mapData.stairs || [])) {
+          if (Math.hypot(st.x - c, st.y - r) > 1) continue;
+          const nextFs = [];
+          if (f === st.fromF && (st.dir === 'both' || st.dir === 'up')) nextFs.push(st.toF);
+          if (f === st.toF && (st.dir === 'both' || st.dir === 'down')) nextFs.push(st.fromF);
+          for (const nf of nextFs) {
+            if (nf < 0 || nf >= fc) continue;
+            const nk = key(nf, c, r); if (!vis[nk]) { vis[nk] = 1; par[nk] = curK; q.push([nf, c, r]); }
+          }
+        }
+      }
+      if (found === -1) return [];
+      const out = []; let cur = found;
+      while (cur !== -1 && cur !== startK) {
+        const f = Math.floor(cur / plane), rem = cur % plane;
+        out.push({ f, r: Math.floor(rem / COLS), c: rem % COLS }); cur = par[cur];
+      }
+      return out.reverse();
     }
     function transitionPassenger(p, ns) { if (p.state === ns) return; queueMgr.leave(p.id); p.state = ns; p.queueKey = null; p.queuePos = -1; p.overflowWait = false; p.cutIn = false; p.waitSec = 0; p.path = []; p.repathTimer = 0; }
-    function pickGateForDir(dir, c, r) { const cs = mapData.gates.filter(g => (g.flow || 'both') === 'both' || g.flow === dir); if (!cs.length) return null; return cs.reduce((b, g) => { const s = Math.hypot((dir === 'in' ? g.x - 1 : g.x + g.w) - c, g.y + 1 - r) + queueMgr.count(g, dir) * 2.2; return s < b.s ? { g, s } : b; }, { g: cs[0], s: Infinity }).g; }
+    function pickGateForDir(dir, c, r, f) { const cs = mapData.gates.filter(g => (g.floor || 0) === f && ((g.flow || 'both') === 'both' || g.flow === dir)); if (!cs.length) return null; return cs.reduce((b, g) => { const s = Math.hypot((dir === 'in' ? g.x - 1 : g.x + g.w) - c, g.y + 1 - r) + queueMgr.count(g, dir) * 2.2; return s < b.s ? { g, s } : b; }, { g: cs[0], s: Infinity }).g; }
     function pickWeightedExit(kind) {
       const l = (mapData.exits || []).filter(e => e.kind === kind);
-      if (!l.length) return { x: 9, y: kind === 'north_exit' ? 4 : 20, kind };
+      if (!l.length) return { x: 9, y: kind === 'north_exit' ? 4 : 20, floor: 0, kind };
       const total = l.reduce((s, e) => s + getExitFactor(e), 0); let r = Math.random() * total, e = l[0];
       for (const item of l) { r -= getExitFactor(item); if (r <= 0) { e = item; break; } }
-      return { x: Math.max(2, Math.min(COLS - 3, Math.floor(e.x + e.w * 0.5))), y: Math.max(2, Math.min(ROWS - 3, Math.floor(e.y + e.h * 0.5))), kind };
+      return { x: Math.max(2, Math.min(COLS - 3, Math.floor(e.x + e.w * 0.5))), y: Math.max(2, Math.min(ROWS - 3, Math.floor(e.y + e.h * 0.5))), floor: e.floor || 0, kind };
     }
     function spawnOne(phase) {
       const r = Math.random(), exKind = Math.random() < 0.5 ? 'north_exit' : 'south_exit', ex = pickWeightedExit(exKind);
-      if (r < 0.22) { const pl = mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)]; passengers.push({ id: nextId++, x: (pl.x + 0.5) * TILE, y: (pl.y + 0.5) * TILE, state: 'to_exit', target: pickWeightedExit(Math.random() < 0.5 ? 'north_exit' : 'south_exit'), assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, stuckSec: 0, cause: 'none', reason: '順調', repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false }); return; }
+      const platFloor = mapData.floorCount > 1 ? 3 : 0, gateFloor = mapData.floorCount > 1 ? 1 : 0;
+      if (r < 0.22) { const pl = mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)] || { x: 36, y: 12, floor: platFloor }; passengers.push({ id: nextId++, x: (pl.x + 0.5) * TILE, y: (pl.y + 0.5) * TILE, floor: pl.floor || platFloor, stairCooldown: 0, state: 'to_exit', target: pickWeightedExit(Math.random() < 0.5 ? 'north_exit' : 'south_exit'), assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, stuckSec: 0, cause: 'none', reason: '順調', repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false }); return; }
       const isPass = r < 0.34, tRate = Math.max(0.05, (phase?.ticketRate ?? 0.35) - (STATION_LV[stationLv]?.icAdd || 0));
-      const dest = isPass ? pickWeightedExit(exKind === 'north_exit' ? 'south_exit' : 'north_exit') : mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)];
-      passengers.push({ id: nextId++, x: (ex.x + 0.5) * TILE, y: (ex.y + (exKind === 'north_exit' ? 1.5 : -1.5)) * TILE, state: isPass ? 'pass_through' : (Math.random() < tRate ? 'to_ticket' : 'to_gate'), target: dest, assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, stuckSec: 0, cause: 'none', reason: '順調', repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false });
+      const dest = isPass ? pickWeightedExit(exKind === 'north_exit' ? 'south_exit' : 'north_exit') : (mapData.platforms[Math.floor(Math.random() * mapData.platforms.length)] || { x: 36, y: 12, floor: platFloor });
+      passengers.push({ id: nextId++, x: (ex.x + 0.5) * TILE, y: (ex.y + (exKind === 'north_exit' ? 1.5 : -1.5)) * TILE, floor: 0, stairCooldown: 0, state: isPass ? 'pass_through' : (Math.random() < tRate ? 'to_ticket' : 'to_gate'), target: dest, assignedGate: null, bounced: false, cutIn: false, waitSec: 0, queueSec: 0, stuckSec: 0, cause: 'none', reason: '順調', repathTimer: 0, path: [], queueKey: null, queuePos: -1, overflowWait: false, gateFloor });
     }
     const getSlotWorld = (g, d, pos) => { const sc = d === 'in' ? g.x - 1 : g.x + g.w, sr = g.y + 1, dc = d === 'in' ? -1 : 1, m = queueMgr.maxSlots; if (pos >= m) { const ov = pos - m; return { x: (sc + 0.5 + dc * (m + 1 + Math.floor(ov / 3))) * TILE, y: (sr + ((ov % 3) - 1) * 1.3) * TILE }; } return { x: (sc + 0.5 + dc * pos) * TILE, y: sr * TILE }; };
-    const updatePath = (p, gc, gr, z, d, dt) => { p.repathTimer -= dt; if (p.repathTimer <= 0 || !p.path.length) { p.path = bfsPath(Math.floor(p.x / TILE), Math.floor(p.y / TILE), gc, gr, z, d); p.repathTimer = REPATH_INTERVAL; } };
+    const updatePath = (p, gc, gr, gf, z, d, dt) => { p.repathTimer -= dt; if (p.repathTimer <= 0 || !p.path.length) { p.path = bfs3D(Math.floor(p.x / TILE), Math.floor(p.y / TILE), p.floor, gc, gr, gf, z, d); p.repathTimer = REPATH_INTERVAL; } };
     const addFare = mult => { const f = Math.round((STATION_LV[stationLv]?.fare || 150) * mult); fareToday += f; money += f; };
 
     function step(dt) {
@@ -293,21 +385,22 @@ function isGateCell(c, r, d) { const g = mapData.gates.find(x => c >= x.x && c <
       while (spawnAcc >= 1) { if (passengers.length < cap) spawnOne(phase); spawnAcc -= 1; }
       queueMgr.recomputePositions(new Map(passengers.map(p => [p.id, p])));
       let routeCnt = 0, gateCnt = 0, crowdCnt = 0, ticketCnt = 0, congestedCnt = 0;
+      const gFloor = mapData.floorCount > 1 ? 1 : 0;
       for (let i = passengers.length - 1; i >= 0; i--) {
-        const p = passengers[i]; if (p.state === 'to_ticket') ticketCnt++; if (p.waitSec > 0) { p.waitSec -= dt; continue; }
+        const p = passengers[i]; if (p.state === 'to_ticket') ticketCnt++; if (p.stairCooldown > 0) p.stairCooldown -= dt; if (p.waitSec > 0) { p.waitSec -= dt; continue; }
         let tx = p.x, ty = p.y, blocked = false; const cc = Math.floor(p.x / TILE), cr = Math.floor(p.y / TILE);
-        if (p.state === 'to_ticket') { const m = mapData.machines[p.id % mapData.machines.length] || { x: 6, y: 12 }; updatePath(p, m.x, m.y, [1], null, dt); tx = (m.x + 0.5) * TILE; ty = (m.y + 0.5) * TILE; if (!p.path.length && Math.hypot(tx - p.x, ty - p.y) > TILE * 2) blocked = true; if (Math.hypot(tx - p.x, ty - p.y) < 10) { p.waitSec = 1.0; p.bounced = false; transitionPassenger(p, 'to_gate'); } }
-        else if (p.state === 'to_gate') { const g = p.assignedGate || pickGateForDir('in', cc, cr); p.assignedGate = g; if (!g) blocked = true; else { const pos = queueMgr.ensureJoined(g, 'in', p, pendingCutIn); if (p.cutIn) pendingCutIn = false; const sl = getSlotWorld(g, 'in', pos), ds = Math.hypot(sl.x - p.x, sl.y - p.y); if (ds > TILE * 2.5) updatePath(p, g.x - 1, g.y + 1, [1], 'in', dt); else { p.path = []; tx = sl.x; ty = sl.y; } p.queueSec = ds < 14 ? p.queueSec + dt : 0; if (ds < 12 && queueMgr.canStartPass(g, 'in', p, simTime)) { queueMgr.beginPass(g, 'in', p, simTime); addFare(1); p.assignedGate = null; p.x = (g.x + g.w + 0.8) * TILE; p.y = (g.y + 1.0) * TILE; p.waitSec = 0.35; p.queueSec = 0; transitionPassenger(p, 'to_platform'); } } }
-        else if (p.state === 'to_platform') { const pl = p.target || mapData.platforms[0] || { x: 36, y: 12 }; updatePath(p, pl.x, pl.y, [2], null, dt); tx = (pl.x + 0.5) * TILE; ty = (pl.y + 0.5) * TILE; if (Math.hypot(tx - p.x, ty - p.y) < 12) { queueMgr.leave(p.id); if (p.id === selectedId) selectedId = null; passengers.splice(i, 1); processed++; continue; } }
-        else if (p.state === 'to_exit') { const g = p.assignedGate || pickGateForDir('out', cc, cr); p.assignedGate = g; if (!g) blocked = true; else { const pos = queueMgr.ensureJoined(g, 'out', p, pendingCutIn); if (p.cutIn) pendingCutIn = false; const sl = getSlotWorld(g, 'out', pos), ds = Math.hypot(sl.x - p.x, sl.y - p.y); if (ds > TILE * 2.5) updatePath(p, g.x + g.w, g.y + 1, [2], 'out', dt); else { p.path = []; tx = sl.x; ty = sl.y; } p.queueSec = ds < 14 ? p.queueSec + dt : 0; if (ds < 12 && queueMgr.canStartPass(g, 'out', p, simTime)) { queueMgr.beginPass(g, 'out', p, simTime); addFare(1); p.assignedGate = null; p.x = (g.x - 1.2) * TILE; p.y = (g.y + 1.0) * TILE; p.waitSec = 0.35; p.queueSec = 0; transitionPassenger(p, 'pass_through'); } } }
-        else if (p.state === 'pass_through') { updatePath(p, p.target.x, p.target.y, [1], null, dt); tx = (p.target.x + 0.5) * TILE; ty = (p.target.y + 0.5) * TILE; if (Math.hypot(tx - p.x, ty - p.y) < 14) { queueMgr.leave(p.id); addFare(0.5); if (p.id === selectedId) selectedId = null; passengers.splice(i, 1); processed++; continue; } }
-        if (p.path.length) { const wp = p.path[0], wpx = (wp.c + 0.5) * TILE, wpy = (wp.r + 0.5) * TILE; if (Math.hypot(wpx - p.x, wpy - p.y) < 8) p.path.shift(); else { tx = wpx; ty = wpy; } }
+        if (p.state === 'to_ticket') { const m = mapData.machines[p.id % mapData.machines.length] || { x: 6, y: 12, floor: gFloor }; updatePath(p, m.x, m.y, m.floor || gFloor, [1], null, dt); tx = (m.x + 0.5) * TILE; ty = (m.y + 0.5) * TILE; if (p.floor === (m.floor || gFloor) && Math.hypot(tx - p.x, ty - p.y) < 10) { p.waitSec = 1.0; transitionPassenger(p, 'to_gate'); } }
+        else if (p.state === 'to_gate') { const g = p.assignedGate || pickGateForDir('in', cc, cr, gFloor); p.assignedGate = g; if (!g) blocked = true; else if (p.floor !== (g.floor || 0)) updatePath(p, g.x - 1, g.y + 1, g.floor || 0, [1], 'in', dt); else { const pos = queueMgr.ensureJoined(g, 'in', p, pendingCutIn); if (p.cutIn) pendingCutIn = false; const sl = getSlotWorld(g, 'in', pos), ds = Math.hypot(sl.x - p.x, sl.y - p.y); if (ds > TILE * 2.5) updatePath(p, g.x - 1, g.y + 1, g.floor || 0, [1], 'in', dt); else { p.path = []; tx = sl.x; ty = sl.y; } p.queueSec = ds < 14 ? p.queueSec + dt : 0; if (ds < 12 && queueMgr.canStartPass(g, 'in', p, simTime)) { queueMgr.beginPass(g, 'in', p, simTime); addFare(1); p.assignedGate = null; p.x = (g.x + g.w + 0.8) * TILE; p.y = (g.y + 1.0) * TILE; p.waitSec = 0.35; p.queueSec = 0; transitionPassenger(p, 'to_platform'); } } }
+        else if (p.state === 'to_platform') { const pl = p.target || mapData.platforms[0] || { x: 36, y: 12, floor: 0 }; updatePath(p, pl.x, pl.y, pl.floor || 0, [2], null, dt); tx = (pl.x + 0.5) * TILE; ty = (pl.y + 0.5) * TILE; if (p.floor === (pl.floor || 0) && Math.hypot(tx - p.x, ty - p.y) < 12) { queueMgr.leave(p.id); if (p.id === selectedId) selectedId = null; passengers.splice(i, 1); processed++; continue; } }
+        else if (p.state === 'to_exit') { const g = p.assignedGate || pickGateForDir('out', cc, cr, gFloor); p.assignedGate = g; if (!g) blocked = true; else if (p.floor !== (g.floor || 0)) updatePath(p, g.x + g.w, g.y + 1, g.floor || 0, [2], 'out', dt); else { const pos = queueMgr.ensureJoined(g, 'out', p, pendingCutIn); if (p.cutIn) pendingCutIn = false; const sl = getSlotWorld(g, 'out', pos), ds = Math.hypot(sl.x - p.x, sl.y - p.y); if (ds > TILE * 2.5) updatePath(p, g.x + g.w, g.y + 1, g.floor || 0, [2], 'out', dt); else { p.path = []; tx = sl.x; ty = sl.y; } p.queueSec = ds < 14 ? p.queueSec + dt : 0; if (ds < 12 && queueMgr.canStartPass(g, 'out', p, simTime)) { queueMgr.beginPass(g, 'out', p, simTime); addFare(1); p.assignedGate = null; p.x = (g.x - 1.2) * TILE; p.y = (g.y + 1.0) * TILE; p.waitSec = 0.35; p.queueSec = 0; transitionPassenger(p, 'pass_through'); } } }
+        else if (p.state === 'pass_through') { updatePath(p, p.target.x, p.target.y, p.target.floor || 0, [1], null, dt); tx = (p.target.x + 0.5) * TILE; ty = (p.target.y + 0.5) * TILE; if (p.floor === (p.target.floor || 0) && Math.hypot(tx - p.x, ty - p.y) < 14) { queueMgr.leave(p.id); addFare(0.5); if (p.id === selectedId) selectedId = null; passengers.splice(i, 1); processed++; continue; } }
+        if (p.path.length) { const wp = p.path[0], wpx = (wp.c + 0.5) * TILE, wpy = (wp.r + 0.5) * TILE; if (wp.f !== p.floor && p.stairCooldown <= 0 && Math.hypot(wpx - p.x, wpy - p.y) < 14) { p.floor = wp.f; p.stairCooldown = 0.45; p.path.shift(); } else if (Math.hypot(wpx - p.x, wpy - p.y) < 8) p.path.shift(); else { tx = wpx; ty = wpy; } }
         let boost = 1.0, sdx = 0, sdy = 0;
-        for (const s of (mapData.signs || [])) { if (Math.hypot((s.x + 0.5) * TILE - p.x, (s.y + 0.5) * TILE - p.y) <= TILE * 3.5) { boost = STATION_LV[stationLv]?.signBoost || 1.35; const v = SIGN_VEC[s.dir] || [0, 0]; sdx = v[0] * 10; sdy = v[1] * 10; break; } }
+        for (const s of (mapData.signs || [])) { if ((s.floor || 0) === p.floor && Math.hypot((s.x + 0.5) * TILE - p.x, (s.y + 0.5) * TILE - p.y) <= TILE * 3.5) { boost = STATION_LV[stationLv]?.signBoost || 1.35; const v = SIGN_VEC[s.dir] || [0, 0]; sdx = v[0] * 10; sdy = v[1] * 10; break; } }
         const px = p.x, py = p.y, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
         if (d > 1) { const stepLen = Math.min(d, 76 * boost * dt); p.x += (dx / d) * stepLen + sdx * dt * 0.25; p.y += (dy / d) * stepLen + sdy * dt * 0.25; }
         p.stuckSec = Math.hypot(p.x - px, p.y - py) < 0.2 ? p.stuckSec + dt : Math.max(0, p.stuckSec - dt * 2);
-        const crowd = passengers.filter(o => o.id !== p.id && Math.hypot(o.x - p.x, o.y - p.y) < 12).length >= 2;
+        const crowd = passengers.filter(o => o.id !== p.id && o.floor === p.floor && Math.hypot(o.x - p.x, o.y - p.y) < 12).length >= 2;
         if (blocked) { p.cause = 'route'; p.reason = '経路断絶'; routeCnt++; routeCum += dt; congestedCnt++; }
         else if ((p.state === 'to_gate' || p.state === 'to_exit') && (p.queueSec > 1.2 || p.overflowWait)) { p.cause = 'gate'; p.reason = p.overflowWait ? 'あぶれ待機' : '改札待ち'; gateCnt++; congestedCnt++; }
         else if (crowd && p.stuckSec > 0.5) { p.cause = 'crowd'; p.reason = '人混み・密集'; crowdCnt++; congestedCnt++; }
@@ -319,55 +412,66 @@ function isGateCell(c, r, d) { const g = mapData.gates.find(x => c >= x.x && c <
       document.getElementById('hudLv').textContent = `L${townLv} / L${stationLv}`;
       const ce = document.getElementById('hudCongested'); ce.textContent = congestedCnt; ce.className = 'hud-val ' + (congestedCnt >= 15 ? 'bad' : congestedCnt >= 6 ? 'warn' : '');
       document.getElementById('hudFare').textContent = `${processed} / ${yen(fareToday)}`;
-      const icPct = Math.min(95, Math.round((phase.icRate + (STATION_LV[stationLv]?.icAdd || 0)) * 100));
-      document.getElementById('hudTicket').textContent = `${ticketCnt}/${icPct}%`;
+      document.getElementById('hudTicket').textContent = `${ticketCnt}/${Math.min(95, Math.round((phase.icRate + (STATION_LV[stationLv]?.icAdd || 0)) * 100))}%`;
       document.getElementById('badgeRoute').textContent = `経路断絶: ${routeCnt}`; document.getElementById('badgeGate').textContent = `改札待ち: ${gateCnt}`; document.getElementById('badgeCrowd').textContent = `人混み・密集: ${crowdCnt}`;
       document.getElementById('stats').textContent = `待機: ${[...queueMgr.queues.values()].reduce((s, a) => s + a.length, 0)} / 倍率: ${mult.toFixed(2)}x`;
-      const ex = (mapData.exits || [])[selectedExitIdx];
-      document.getElementById('inspector').textContent = ex ? `${EXIT_LABEL[ex.kind]} 幅${ex.w} Lv.${ex.lv || 1}（倍率:${getExitFactor(ex).toFixed(2)}x）` : '乗客または出入口をクリックすると状態・出口Lvを表示します。';
+      const ex = (mapData.exits || []).find(e => e.id === selectedExitId);
+      const sel = passengers.find(x => x.id === selectedId);
+      document.getElementById('inspector').textContent = sel ? `#${sel.id}[F${sel.floor}]｜${STATE_META[sel.state].label}｜原因:${sel.reason}` : (ex ? `${EXIT_LABEL[ex.kind]} 幅${ex.w} Lv.${ex.lv || 1}（倍率:${getExitFactor(ex).toFixed(2)}x）` : '乗客または出入口をクリックすると階層・状態・出口Lvを表示します。');
       if (minutes >= 1470 && !resultShown && simTime > 2) openResult();
     }
 
-    function draftCost() {
-      if (!draft) return 0;
-      if (draft.kind === 'exit_gate') return (EXIT_WIDTH_META[draft.w] || EXIT_WIDTH_META[3]).cost;
-      return BUILD_COST[draft.kind] || 0;
-    }
+    function draftCost() { return !draft ? 0 : draft.kind === 'exit_gate' ? (EXIT_WIDTH_META[draft.w] || EXIT_WIDTH_META[3]).cost : (BUILD_COST[draft.kind] || 0); }
     function validateDraft() {
       if (!draft) return false; const cells = []; for (let y = draft.y; y < draft.y + draft.h; y++) for (let x = draft.x; x < draft.x + draft.w; x++) cells.push([x, y]);
       if (!cells.every(([x, y]) => inBounds(x, y))) { draft.reason = '範囲外'; return false; }
-      const cost = draftCost();
-      if (money < cost) { draft.reason = `資金不足(${yen(cost)})`; return false; }
-      if (draft.kind === 'gate') { const ts = cells.map(([x, y]) => mapData.tiles[idx(x, y)]); const ok = ts.includes(1) && ts.includes(2); draft.reason = ok ? `改札 ${yen(cost)}` : '外(1)と内(2)を跨ぐ'; return ok; }
-      if (draft.kind === 'exit_gate') { if (!cells.every(([x, y]) => mapData.tiles[idx(x, y)] === 0)) { draft.reason = '壁(0)へ'; return false; } const ok = cells.some(([x, y]) => [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => inBounds(x + dc, y + dr) && mapData.tiles[idx(x + dc, y + dr)] === 1)); draft.reason = ok ? `出口 ${yen(cost)}` : '外(1)に接する壁へ'; return ok; }
-      if (draft.kind === 'sign') { const ok = mapData.tiles[idx(draft.x, draft.y)] !== 0; draft.reason = ok ? `サイン ${yen(cost)}` : '通路へ'; return ok; }
-      if (draft.kind === 'machine') { const ok = mapData.tiles[idx(draft.x, draft.y)] === 1; draft.reason = ok ? `券売機 ${yen(cost)}` : '外(1)へ'; return ok; }
-      if (draft.kind === 'platform') { const ok = mapData.tiles[idx(draft.x, draft.y)] === 2; draft.reason = ok ? `ホーム ${yen(cost)}` : '内(2)へ'; return ok; }
+      const cost = draftCost(); if (money < cost) { draft.reason = `資金不足(${yen(cost)})`; return false; }
+      const tiles = getFloorTiles(draft.floor || 0);
+      if (draft.kind === 'gate') { const ts = cells.map(([x, y]) => tiles[idx(x, y)]); const ok = ts.includes(1) && ts.includes(2); draft.reason = ok ? `改札 ${yen(cost)}` : '外(1)と内(2)を跨ぐ'; return ok; }
+      if (draft.kind === 'exit_gate') { if (!cells.every(([x, y]) => tiles[idx(x, y)] === 0)) { draft.reason = '壁(0)へ'; return false; } const ok = cells.some(([x, y]) => [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => inBounds(x + dc, y + dr) && tiles[idx(x + dc, y + dr)] === 1)); draft.reason = ok ? `出口 ${yen(cost)}` : '外(1)に接する壁へ'; return ok; }
+      if (draft.kind === 'sign') { const ok = tiles[idx(draft.x, draft.y)] !== 0; draft.reason = ok ? `サイン ${yen(cost)}` : '通路へ'; return ok; }
+      if (draft.kind === 'machine') { const ok = tiles[idx(draft.x, draft.y)] === 1; draft.reason = ok ? `券売機 ${yen(cost)}` : '外(1)へ'; return ok; }
+      if (draft.kind === 'platform') { const ok = tiles[idx(draft.x, draft.y)] === 2; draft.reason = ok ? `ホーム ${yen(cost)}` : '内(2)へ'; return ok; }
       return false;
     }
-    function updateDraftUI() { const bar = document.getElementById('draftBar'), btn = document.getElementById('btnConfirm'); if (!draft) { bar.classList.remove('open', 'invalid'); btn.disabled = true; return; } const ok = validateDraft(); bar.classList.add('open'); bar.classList.toggle('invalid', !ok); document.getElementById('draftReason').textContent = `${draft.reason} (${draft.x},${draft.y})`; btn.disabled = !ok; }
+    function updateDraftUI() { const bar = document.getElementById('draftBar'), btn = document.getElementById('btnConfirm'); if (!draft) { bar.classList.remove('open', 'invalid'); btn.disabled = true; return; } const ok = validateDraft(); bar.classList.add('open'); bar.classList.toggle('invalid', !ok); document.getElementById('draftReason').textContent = `${draft.reason} (F${draft.floor || 0} ${draft.x},${draft.y})`; btn.disabled = !ok; }
 
+    function drawFloorLayer(f, alpha) {
+      ctx.save(); ctx.globalAlpha = alpha;
+      const tiles = getFloorTiles(f);
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = tiles[idx(c, r)]; ctx.fillStyle = t === 1 ? '#233347' : t === 2 ? '#1b3b38' : '#141923'; ctx.fillRect(c * TILE, r * TILE, TILE - 1, TILE - 1); }
+      for (const st of (mapData.stairs || [])) { if (st.fromF === f || st.toF === f) { ctx.fillStyle = '#38d9a9'; ctx.fillRect(st.x * TILE + 2, st.y * TILE + 2, TILE - 4, TILE - 4); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(st.fromF === f ? `↑F${st.toF}` : `↓F${st.fromF}`, st.x * TILE + 2, st.y * TILE + 13); } }
+      for (const e of (mapData.exits || [])) { if ((e.floor || 0) !== f) continue; ctx.fillStyle = e.id === selectedExitId ? '#ffe066' : '#74c0fc'; ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`${EXIT_LABEL[e.kind] || '出'}L${e.lv || 1}`, e.x * TILE + 2, e.y * TILE + 13); }
+      for (const s of (mapData.signs || [])) { if ((s.floor || 0) !== f) continue; const sx = (s.x + 0.5) * TILE, sy = (s.y + 0.5) * TILE; ctx.fillStyle = '#b197fc'; ctx.fillRect(s.x * TILE + 2, s.y * TILE + 2, TILE - 4, TILE - 4); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SIGN_ARROW[s.dir] || '→', sx, sy + 0.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
+      for (const m of mapData.machines) { if ((m.floor || 0) === f) { ctx.fillStyle = '#fcc419'; ctx.fillRect(m.x * TILE + 3, m.y * TILE + 3, TILE - 6, TILE - 6); } }
+      for (const p of mapData.platforms) { if ((p.floor || 0) === f) { ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE); } }
+      for (const g of mapData.gates) { if ((g.floor || 0) !== f) continue; const lock = queueMgr.getLock(g, simTime); ctx.fillStyle = lock ? '#fff3bf' : (g.flow === 'in' ? '#69db7c' : (g.flow === 'out' ? '#ff922b' : '#fcc419')); ctx.fillRect(g.x * TILE, g.y * TILE, g.w * TILE, g.h * TILE); }
+      ctx.restore();
+    }
     function draw() {
       ctx.fillStyle = '#0f131b'; ctx.fillRect(0, 0, cv.width, cv.height); if (!mapData) return;
       ctx.save(); ctx.scale(zoom, zoom); ctx.translate(-panX, -panY);
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = mapData.tiles[idx(c, r)]; ctx.fillStyle = t === 1 ? '#233347' : t === 2 ? '#1b3b38' : '#141923'; ctx.fillRect(c * TILE, r * TILE, TILE - 1, TILE - 1); }
-      (mapData.exits || []).forEach((e, i) => { ctx.fillStyle = i === selectedExitIdx ? '#ffe066' : '#74c0fc'; ctx.fillRect(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(`${EXIT_LABEL[e.kind] || '出'}L${e.lv || 1}`, e.x * TILE + 2, e.y * TILE + 13); });
-      for (const s of (mapData.signs || [])) { const sx = (s.x + 0.5) * TILE, sy = (s.y + 0.5) * TILE; ctx.beginPath(); ctx.arc(sx, sy, TILE * 3.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(177,151,252,0.08)'; ctx.fill(); ctx.fillStyle = '#b197fc'; ctx.fillRect(s.x * TILE + 2, s.y * TILE + 2, TILE - 4, TILE - 4); ctx.fillStyle = '#0b111a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SIGN_ARROW[s.dir] || '→', sx, sy + 0.5); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
-      for (const m of mapData.machines) { ctx.fillStyle = '#fcc419'; ctx.fillRect(m.x * TILE + 3, m.y * TILE + 3, TILE - 6, TILE - 6); }
-      for (const p of mapData.platforms) { ctx.fillStyle = '#4dabf7'; ctx.fillRect(p.x * TILE, p.y * TILE, TILE, TILE); }
-      for (const g of mapData.gates) { const lock = queueMgr.getLock(g, simTime); ctx.fillStyle = lock ? '#fff3bf' : (g.flow === 'in' ? '#69db7c' : (g.flow === 'out' ? '#ff922b' : '#fcc419')); ctx.fillRect(g.x * TILE, g.y * TILE, g.w * TILE, g.h * TILE); const lx = Math.max(4, Math.min(cv.width - 78, g.x * TILE - 18)), ly = Math.max(12, g.y * TILE - 5); ctx.fillStyle = 'rgba(15,19,27,0.88)'; ctx.fillRect(lx - 2, ly - 9, 66, 12); ctx.font = '700 8.5px sans-serif'; ctx.fillStyle = '#69db7c'; ctx.fillText(`IN:${queueMgr.count(g,'in')} OUT:${queueMgr.count(g,'out')}`, lx, ly); }
+      if (activeFloor === 'all') { for (let f = 0; f < mapData.floorCount; f++) drawFloorLayer(f, 0.35); }
+      else drawFloorLayer(activeFloor, 1.0);
       if (draft) { const ok = validateDraft(); ctx.fillStyle = ok ? 'rgba(81,207,102,0.35)' : 'rgba(255,107,107,0.35)'; ctx.fillRect(draft.x * TILE, draft.y * TILE, draft.w * TILE, draft.h * TILE); ctx.strokeStyle = ok ? '#51cf66' : '#ff6b6b'; ctx.lineWidth = 2; ctx.strokeRect(draft.x * TILE + 1, draft.y * TILE + 1, draft.w * TILE - 2, draft.h * TILE - 2); }
-      for (const p of passengers) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.8, 0, Math.PI * 2); ctx.fillStyle = p.cause === 'route' ? '#ff6b6b' : (p.state === 'pass_through' ? '#74c0fc' : (p.state === 'to_ticket' ? '#fcc419' : '#eef2f7')); ctx.fill(); if (p.id === selectedId) { ctx.beginPath(); ctx.arc(p.x, p.y, 8.8, 0, Math.PI * 2); ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 2.2; ctx.stroke(); } }
+      for (const p of passengers) {
+        const same = activeFloor === 'all' || p.floor === activeFloor;
+        ctx.save(); ctx.globalAlpha = same ? 1.0 : 0.22;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = p.cause === 'route' ? '#ff6b6b' : (p.state === 'pass_through' ? '#74c0fc' : (p.state === 'to_ticket' ? '#fcc419' : '#eef2f7')); ctx.fill();
+        if (p.id === selectedId) { ctx.beginPath(); ctx.arc(p.x, p.y, 8.8, 0, Math.PI * 2); ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 2.2; ctx.stroke(); }
+        ctx.restore();
+      }
       ctx.restore();
     }
 
     function applyTileAt(c, r) {
-      if (!inBounds(c, r)) return;
-      if (edTool === 'outside') mapData.tiles[idx(c, r)] = 1; else if (edTool === 'inside') mapData.tiles[idx(c, r)] = 2; else if (edTool === 'erase_tile') mapData.tiles[idx(c, r)] = 0;
-      else if (edTool === 'erase_obj') { mapData.gates = mapData.gates.filter(g => !(c >= g.x && c < g.x + g.w && r >= g.y && r < g.y + g.h)); mapData.exits = (mapData.exits || []).filter(e => !(c >= e.x && c < e.x + e.w && r >= e.y && r < e.y + e.h)); mapData.signs = (mapData.signs || []).filter(s => !(s.x === c && s.y === r)); mapData.machines = mapData.machines.filter(m => !(m.x === c && m.y === r)); mapData.platforms = mapData.platforms.filter(p => !(p.x === c && p.y === r)); }
-      else if (edTool === 'exit_gate') { const w = Math.max(2, Math.min(5, Number(document.getElementById('selExitLen').value) || 3)); draft = { kind: 'exit_gate', exitKind: document.getElementById('selExitKind').value, x: c, y: r, w, h: 1, lv: 1, reason: '' }; updateDraftUI(); }
-      else if (edTool === 'sign') { draft = { kind: 'sign', dir: document.getElementById('selSignDir').value, x: c, y: r, w: 1, h: 1, reason: '' }; updateDraftUI(); }
-      else { const flow = document.getElementById('selGateFlow').value; draft = edTool === 'gate' ? { kind: 'gate', x: c, y: r, w: 1, h: 2, flow, reason: '' } : { kind: edTool, x: c, y: r, w: 1, h: 1, reason: '' }; updateDraftUI(); }
+      if (!inBounds(c, r)) return; const f = activeFloor === 'all' ? 0 : activeFloor, tiles = getFloorTiles(f);
+      if (edTool === 'outside') tiles[idx(c, r)] = 1; else if (edTool === 'inside') tiles[idx(c, r)] = 2; else if (edTool === 'erase_tile') tiles[idx(c, r)] = 0;
+      else if (edTool === 'erase_obj') { mapData.gates = mapData.gates.filter(g => !((g.floor || 0) === f && c >= g.x && c < g.x + g.w && r >= g.y && r < g.y + g.h)); mapData.exits = (mapData.exits || []).filter(e => !((e.floor || 0) === f && c >= e.x && c < e.x + e.w && r >= e.y && r < e.y + e.h)); mapData.signs = (mapData.signs || []).filter(s => !((s.floor || 0) === f && s.x === c && s.y === r)); mapData.machines = mapData.machines.filter(m => !((m.floor || 0) === f && m.x === c && m.y === r)); mapData.platforms = mapData.platforms.filter(p => !((p.floor || 0) === f && p.x === c && p.y === r)); }
+      else if (edTool === 'exit_gate') { const w = Math.max(2, Math.min(5, Number(document.getElementById('selExitLen').value) || 3)); draft = { kind: 'exit_gate', exitKind: document.getElementById('selExitKind').value, x: c, y: r, w, h: 1, lv: 1, floor: f, reason: '' }; updateDraftUI(); }
+      else if (edTool === 'sign') { draft = { kind: 'sign', dir: document.getElementById('selSignDir').value, x: c, y: r, w: 1, h: 1, floor: f, reason: '' }; updateDraftUI(); }
+      else { const flow = document.getElementById('selGateFlow').value; draft = edTool === 'gate' ? { kind: 'gate', x: c, y: r, w: 1, h: 2, flow, floor: f, reason: '' } : { kind: edTool, x: c, y: r, w: 1, h: 1, floor: f, reason: '' }; updateDraftUI(); }
     }
 
     cv.addEventListener('wheel', e => { if (!activeStage) return; e.preventDefault(); const pt = clientToCanvas(e.clientX, e.clientY); setZoom(zoom + (e.deltaY < 0 ? 0.25 : -0.25), pt.x, pt.y); }, { passive: false });
@@ -376,34 +480,36 @@ function isGateCell(c, r, d) { const g = mapData.gates.find(x => c >= x.x && c <
       if (pointers.size === 2) { const pts = [...pointers.values()]; pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1; pinchStartZoom = zoom; const mid = clientToCanvas((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5); pinchAnchorWorld = { x: mid.x / zoom + panX, y: mid.y / zoom + panY }; panDrag = null; return; }
       if (!editorMode && (modeTool === 'pan' || e.shiftKey)) { panDrag = { startX: e.clientX, startY: e.clientY, panX, panY }; return; }
       const w = clientToWorld(e.clientX, e.clientY), c = Math.floor(w.x / TILE), r = Math.floor(w.y / TILE);
-      const ei = (mapData.exits || []).findIndex(x => c >= x.x && c < x.x + x.w && r >= x.y && r < x.y + x.h);
-      if (ei !== -1) selectedExitIdx = ei;
+      const ex = (mapData.exits || []).find(x => c >= x.x && c < x.x + x.w && r >= x.y && r < x.y + x.h);
+      if (ex) selectedExitId = ex.id;
       if (editorMode) { applyTileAt(c, r); return; }
-      const hit = passengers.find(p => Math.hypot(p.x - w.x, p.y - w.y) < 14); selectedId = hit ? hit.id : null;
+      const hit = (activeFloor !== 'all' && passengers.find(p => p.floor === activeFloor && Math.hypot(p.x - w.x, p.y - w.y) < 14)) || passengers.find(p => Math.hypot(p.x - w.x, p.y - w.y) < 14);
+      selectedId = hit ? hit.id : null;
     });
     cv.addEventListener('pointermove', e => { if (!activeStage || !pointers.has(e.pointerId)) return; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 2 && pinchAnchorWorld) { const pts = [...pointers.values()], dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1; const mid = clientToCanvas((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5); zoom = Math.max(1.0, Math.min(3.0, Number((pinchStartZoom * (dist / pinchStartDist)).toFixed(2)))); panX = pinchAnchorWorld.x - mid.x / zoom; panY = pinchAnchorWorld.y - mid.y / zoom; clampPan(); document.getElementById('zoomLabel').textContent = `${Math.round(zoom * 100)}%`; return; } if (panDrag) { const rect = cv.getBoundingClientRect(); panX = panDrag.panX - ((e.clientX - panDrag.startX) * (cv.width / rect.width)) / zoom; panY = panDrag.panY - ((e.clientY - panDrag.startY) * (cv.height / rect.height)) / zoom; clampPan(); return; } if (editorMode && e.buttons === 1 && ['outside', 'inside', 'erase_tile'].includes(edTool)) { const w = clientToWorld(e.clientX, e.clientY); applyTileAt(Math.floor(w.x / TILE), Math.floor(w.y / TILE)); } });
     const rel = e => { pointers.delete(e.pointerId); if (pointers.size < 2) { pinchStartDist = 0; pinchAnchorWorld = null; } if (pointers.size === 0) panDrag = null; };
     cv.addEventListener('pointerup', rel); cv.addEventListener('pointercancel', rel);
 
+    document.querySelectorAll('.fl').forEach(b => b.onclick = () => setFloorTab(b.dataset.fl));
     document.getElementById('btnZoomIn').onclick = () => setZoom(zoom + 0.5); document.getElementById('btnZoomOut').onclick = () => setZoom(zoom - 0.5); document.getElementById('btnZoomReset').onclick = resetView;
     const nudge = (dc, dr) => { if (!draft) return; draft.x = Math.max(0, Math.min(COLS - draft.w, draft.x + dc)); draft.y = Math.max(0, Math.min(ROWS - draft.h, draft.y + dr)); updateDraftUI(); };
     document.getElementById('btnLeft').onclick = () => nudge(-1, 0); document.getElementById('btnRight').onclick = () => nudge(1, 0); document.getElementById('btnUp').onclick = () => nudge(0, -1); document.getElementById('btnDown').onclick = () => nudge(0, 1);
     document.getElementById('btnRotate').onclick = () => { if (!draft) return; const w = draft.w; draft.w = draft.h; draft.h = w; updateDraftUI(); };
     document.getElementById('btnConfirm').onclick = () => {
       if (!draft || !validateDraft()) return; const cost = draftCost(); money -= cost;
-      if (draft.kind === 'gate') mapData.gates.push({ x: draft.x, y: draft.y, w: draft.w, h: draft.h, flow: draft.flow });
-      else if (draft.kind === 'exit_gate') { mapData.exits = mapData.exits || []; mapData.exits.push({ kind: draft.exitKind, x: draft.x, y: draft.y, w: draft.w, h: draft.h, lv: 1 }); }
-      else if (draft.kind === 'sign') { mapData.signs = mapData.signs || []; mapData.signs.push({ x: draft.x, y: draft.y, dir: draft.dir }); }
-      else if (draft.kind === 'machine') mapData.machines.push({ x: draft.x, y: draft.y });
-      else if (draft.kind === 'platform') mapData.platforms.push({ x: draft.x, y: draft.y });
-      draft = null; updateDraftUI(); document.getElementById('statusHint').textContent = `${yen(cost)} 投資しました`;
+      if (draft.kind === 'gate') mapData.gates.push({ x: draft.x, y: draft.y, w: draft.w, h: draft.h, flow: draft.flow, floor: draft.floor });
+      else if (draft.kind === 'exit_gate') { mapData.exits = mapData.exits || []; mapData.exits.push({ id: `ex_${Date.now()}`, kind: draft.exitKind, x: draft.x, y: draft.y, w: draft.w, h: draft.h, lv: 1, floor: draft.floor }); }
+      else if (draft.kind === 'sign') { mapData.signs = mapData.signs || []; mapData.signs.push({ x: draft.x, y: draft.y, dir: draft.dir, floor: draft.floor }); }
+      else if (draft.kind === 'machine') mapData.machines.push({ x: draft.x, y: draft.y, floor: draft.floor });
+      else if (draft.kind === 'platform') mapData.platforms.push({ x: draft.x, y: draft.y, floor: draft.floor });
+      draft = null; updateDraftUI(); pushLog('建設', `${yen(cost)} 投資完了`);
     };
     document.getElementById('btnCancel').onclick = () => { draft = null; updateDraftUI(); };
     document.getElementById('btnUpgradeExit').onclick = () => {
-      const ex = (mapData.exits || [])[selectedExitIdx]; if (!ex) { document.getElementById('statusHint').textContent = '先に出入口をクリック'; return; }
+      const ex = (mapData.exits || []).find(e => e.id === selectedExitId); if (!ex) { document.getElementById('statusHint').textContent = '先に出入口をクリック'; return; }
       const lv = ex.lv || 1; if (lv >= 3) { document.getElementById('statusHint').textContent = '出口Lvは最大(3)です'; return; }
       const cost = lv === 1 ? 30000 : 55000; if (money < cost) { document.getElementById('statusHint').textContent = `資金不足(${yen(cost)})`; return; }
-      money -= cost; ex.lv = lv + 1; document.getElementById('statusHint').textContent = `出口Lv.${ex.lv}へ強化(-${yen(cost)})`;
+      money -= cost; ex.lv = lv + 1; pushLog('強化', `${EXIT_LABEL[ex.kind]} Lv.${ex.lv}へ強化(-${yen(cost)})`);
     };
 
     document.getElementById('btnStageList').onclick = () => { const u = new URL(location.href); u.searchParams.delete('stage'); history.pushState({}, '', u.toString()); showStages(); };
@@ -419,10 +525,10 @@ function isGateCell(c, r, d) { const g = mapData.gates.find(x => c >= x.x && c <
     document.getElementById('btnNextDay').onclick = resetDayCounters;
     document.getElementById('btnResClose').onclick = () => document.getElementById('resultModal').classList.remove('open');
     document.getElementById('selMaxSlots').onchange = e => { queueMgr.maxSlots = Number(e.target.value) || 5; queueMgr.recomputePositions(new Map(passengers.map(p => [p.id, p]))); };
-    document.getElementById('btnSave').onclick = () => { if (!activeStage) return; localStorage.setItem(STORAGE_PREFIX + activeStage, JSON.stringify({ money, townLv, stationLv, map: mapData })); document.getElementById('statusHint').textContent = 'v3.5保存完了'; };
+    document.getElementById('btnSave').onclick = () => { if (!activeStage) return; localStorage.setItem(STORAGE_PREFIX + activeStage, JSON.stringify({ money, townLv, stationLv, map: mapData })); document.getElementById('statusHint').textContent = 'v3.6保存完了'; };
     document.getElementById('btnClearSave').onclick = () => { if (!activeStage) return; localStorage.removeItem(STORAGE_PREFIX + activeStage); mapData = buildPreset(activeStage); money = 120000; townLv = 1; stationLv = 1; resetDayCounters(); };
     document.getElementById('btnExport').onclick = () => { document.getElementById('jsonBox').value = JSON.stringify({ money, townLv, stationLv, map: mapData }, null, 2); };
-    document.getElementById('btnImport').onclick = () => { try { const d = JSON.parse(document.getElementById('jsonBox').value); const m = d?.map || d; if (m && Array.isArray(m.tiles) && m.tiles.length === COLS * ROWS) { mapData = { exits: [], signs: [], ...m }; money = Number.isFinite(d.money) ? d.money : money; townLv = d.townLv || townLv; stationLv = d.stationLv || stationLv; queueMgr.clear(); document.getElementById('statusHint').textContent = 'JSON読込完了'; } } catch (_) {} };
+    document.getElementById('btnImport').onclick = () => { try { const d = JSON.parse(document.getElementById('jsonBox').value); const m = d?.map || d; if (m && Array.isArray(m.tilesByFloor) && m.tilesByFloor.length) { mapData = { stairs: [], exits: [], signs: [], ...m, floorCount: m.tilesByFloor.length }; money = Number.isFinite(d.money) ? d.money : money; townLv = d.townLv || townLv; stationLv = d.stationLv || stationLv; queueMgr.clear(); setFloorTab(0); document.getElementById('statusHint').textContent = 'JSON読込完了'; } } catch (_) {} };
 
     const initStage = new URLSearchParams(location.search).get('stage');
     if (initStage && PRESETS[initStage]) openStage(initStage, false); else showStages();
